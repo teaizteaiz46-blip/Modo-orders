@@ -4892,21 +4892,33 @@
     }
     const on = el('input', { type: 'checkbox' });
     on.checked = s.home_card_unit_price === true;
+    // عرض الكارت بالتطبيق (الصورة والخط يكبرون وياه)
+    const CARD_SIZES = [[110, 'صغير: 3 كروت ونص بالسطر'], [130, 'متوسط: 3 كروت'], [150, 'كبير: كارتين ونص'], [170, 'كبير جداً: كارتين']];
+    const hasSize = 'home_card_width' in s;
+    const curSize = Number(s.home_card_width) || 150;
+    const size = el('select', { class: 'field', style: 'width:auto' },
+      ...CARD_SIZES.map(([v, label]) => el('option', { value: String(v), text: label })));
+    if (!CARD_SIZES.some(([v]) => v === curSize)) size.append(el('option', { value: String(curSize), text: `${curSize} (مخصص)` }));
+    size.value = String(curSize);
     const err = el('div', { class: 'error', role: 'alert' });
     const save = el('button', { class: 'btn btn-primary', type: 'button' }, 'حفظ');
     save.addEventListener('click', async () => {
       err.textContent = '';
       save.disabled = true;
       const row = { home_card_unit_price: on.checked, updated_at: new Date().toISOString() };
+      if (hasSize) row.home_card_width = Number(size.value);
       const { error } = await db.from('store_settings').update(row).eq('id', 1);
       save.disabled = false;
       if (error) { err.textContent = friendlyError(error); return; }
-      toast(on.checked ? 'انحفظ ✅ سعر القطعة الوحدة يطلع بكروت الرئيسية' : 'انحفظ ✅ سعر القطعة الوحدة مخفي والصور أكبر');
+      toast('انحفظ ✅ كروت الرئيسية تتغير بالتطبيق خلال دقايق');
     });
     $('appui-cards').replaceChildren(
       el('h3', { text: '🧾 كروت الرئيسية', style: 'margin:0' }),
       el('div', { class: 'help', text: 'تحت سعر الجملة ("جملة 12+ بـ 1,750") يطلع سطر "القطعة الوحدة 2,500". إذا مطفي، صورة المنتج تصير أطول بمكانه. يتغير بالتطبيق خلال دقايق بدون تحديث (نسخة 2.1.0 وفوگ).' }),
       el('label', { class: 'check' }, on, 'إظهار سعر القطعة الوحدة بكروت الرئيسية'),
+      hasSize ? el('div', { style: 'margin-top:10px' },
+        el('label', { class: 'lbl', text: 'حجم كروت المنتجات بالرئيسية' }), size,
+        el('div', { class: 'help', text: 'كل ما يكبر الكارت تكبر الصورة والكتابة، ويبين عدد أقل بالسطر. جرّبوا الحجم على موبايلكم.' })) : null,
       err,
       el('div', null, save),
     );
