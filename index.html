@@ -599,6 +599,7 @@
         <option value="any">المأشرة بس (🎨 أو ⭐)</option>
         <option value="design">🎨 من تصميماتنا</option>
         <option value="featured">⭐ من اختيارنا</option>
+        <option value="ranked">📌 المرتّبة بقسمها</option>
       </select>
       <button class="btn btn-primary" id="prod-new" type="button">+ منتج جديد</button>
     </div>
@@ -668,6 +669,7 @@
     <div class="new-clip" id="appui-staff"></div>
     <div class="new-clip" id="appui-home"></div>
     <div class="new-clip" id="appui-row"></div>
+    <div class="new-clip" id="appui-cards"></div>
     <div class="new-clip" id="appui-update"></div>
   </main>
 </div>
@@ -1475,7 +1477,7 @@
   // ================= المنتجات والمقاطع =================
   const BUCKET = 'hijabat';
   const MAX_VIDEO_MB = 50;
-  const PRODUCT_COLS = 'id, name, price, old_price, stock, product_cost, category_id, colors, description, is_offer, offer_ends_at, image_url, sales_count, created_at, bulk_tiers, unit_tiers, offer_group, is_wholesale, min_qty, is_our_design, is_featured';
+  const PRODUCT_COLS = 'id, name, price, old_price, stock, product_cost, category_id, colors, description, is_offer, offer_ends_at, image_url, sales_count, created_at, bulk_tiers, unit_tiers, offer_group, is_wholesale, min_qty, is_our_design, is_featured, home_rank';
   const adm = {
     section: 'orders',
     categories: [],
@@ -1552,9 +1554,12 @@
       if (adm.flag === 'any' && !p.is_our_design && !p.is_featured) return false;
       if (adm.flag === 'design' && !p.is_our_design) return false;
       if (adm.flag === 'featured' && !p.is_featured) return false;
+      if (adm.flag === 'ranked' && !p.home_rank) return false;
       if (q && !(p.name || '').includes(q) && String(p.id) !== q) return false;
       return true;
     });
+    // المرتّبة: حسب القسم ثم الرقم، حتى يبين ترتيب كل قسم
+    if (adm.flag === 'ranked') rows.sort((a, b) => (a.category_id - b.category_id) || (a.home_rank - b.home_rank));
     $('prod-count').textContent = `${rows.length} منتج`;
     if (!rows.length) {
       $('prod-list').replaceChildren(el('div', { class: 'empty', text: 'ماكو منتجات تطابق البحث' }));
@@ -1576,6 +1581,7 @@
             stock > 0 ? el('span', { class: 'badge green', text: `المخزون ${stock}` }) : el('span', { class: 'badge red', text: 'مخفي / نفد' }),
             p.is_our_design ? el('span', { class: 'badge orange', text: '🎨 تصميماتنا' }) : null,
             p.is_featured ? el('span', { class: 'badge orange', text: '⭐ من اختيارنا' }) : null,
+            p.home_rank ? el('span', { class: 'badge orange', text: `📌 ${p.home_rank}` }) : null,
             p.is_offer ? el('span', { class: 'badge orange', text: 'عرض' }) : null,
             (p.colors || []).length ? el('span', { class: 'badge', text: `${p.colors.length} ألوان` }) : null,
             (p.bulk_tiers || []).length ? el('span', { class: 'badge orange', text: 'عرض كمية' }) : null,
@@ -1634,7 +1640,7 @@
   function openProductEditor(product) {
     const dlg = $('product-dialog');
     const isNew = !product;
-    const p = product || { name: '', price: '', old_price: '', stock: 1, product_cost: '', category_id: adm.cat || (adm.categories[0] || {}).id, colors: [], description: '', is_offer: false, offer_ends_at: null, image_url: [], bulk_tiers: [], unit_tiers: null, offer_group: null, is_wholesale: false, min_qty: null, is_our_design: false, is_featured: false };
+    const p = product || { name: '', price: '', old_price: '', stock: 1, product_cost: '', category_id: adm.cat || (adm.categories[0] || {}).id, colors: [], description: '', is_offer: false, offer_ends_at: null, image_url: [], bulk_tiers: [], unit_tiers: null, offer_group: null, is_wholesale: false, min_qty: null, is_our_design: false, is_featured: false, home_rank: null };
     // كل صورة: { url } موجودة أو { file, preview } جديدة
     let images = (p.image_url || []).map((url) => ({ url }));
 
@@ -1653,6 +1659,7 @@
       wholesale: el('input', { type: 'checkbox' }),
       ourDesign: el('input', { type: 'checkbox' }),
       featured: el('input', { type: 'checkbox' }),
+      homeRank: el('input', { class: 'field', type: 'number', min: 1, max: 99, step: 1, inputmode: 'numeric', dir: 'ltr', placeholder: 'فارغ = عشوائي', style: 'max-width:160px' }),
       minQty: el('input', { class: 'field', type: 'number', min: 2, step: 1, inputmode: 'numeric', dir: 'ltr', placeholder: 'مثال: 12' }),
       files: el('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' }),
     };
@@ -1668,6 +1675,7 @@
     f.wholesale.checked = !!p.is_wholesale;
     f.ourDesign.checked = !!p.is_our_design;
     f.featured.checked = !!p.is_featured;
+    f.homeRank.value = p.home_rank ?? '';
     f.minQty.value = p.min_qty ?? '';
     if (p.offer_ends_at) {
       const d = new Date(p.offer_ends_at);
@@ -1874,6 +1882,8 @@
       const offerGroup = f.group.value.trim() || null;
       const minQty = f.minQty.value === '' ? null : Number(f.minQty.value);
       if (minQty !== null && (!Number.isInteger(minQty) || minQty < 2 || minQty > 1000)) { err.textContent = 'أقل كمية لازم رقم صحيح من 2 إلى 1000، أو اتركها فارغة'; return; }
+      const homeRank = f.homeRank.value === '' ? null : Number(f.homeRank.value);
+      if (homeRank !== null && (!Number.isInteger(homeRank) || homeRank < 1 || homeRank > 99)) { err.textContent = 'ترتيب القسم لازم رقم من 1 إلى 99، أو اتركه فارغ'; return; }
       if (offerGroup) {
         if (!bulkTiers.length && !fdT && !unitTiers.length) { err.textContent = 'مجموعة العرض تحتاج عرض كمية أو أسعار جملة أو توصيل مجاني على المنتج'; return; }
         // كل منتجات المجموعة لازم نفس السعر ونفس عروض الكمية، حتى ما تختلط عروض مختلفة
@@ -1917,6 +1927,7 @@
           is_wholesale: f.wholesale.checked,
           is_our_design: f.ourDesign.checked,
           is_featured: f.featured.checked,
+          home_rank: homeRank,
           min_qty: minQty,
           ...extra,
         };
@@ -1955,6 +1966,7 @@
               el('label', { class: 'check' }, f.ourDesign, '🎨 من تصميماتنا'),
               el('label', { class: 'check' }, f.featured, '⭐ من اختيارنا')),
             el('div', { class: 'help', text: 'يطلع بسطر «تصميماتنا» أو «من اختيارنا» بالرئيسية (النسخة الجديدة من التطبيق)، إذا متوفر، والأحدث أول.' })),
+          field('📌 الترتيب بقسمه (اختياري)', f.homeRank, { full: true, help: 'رقم 1 يطلع أول منتج بسطر قسمه بالرئيسية وبصفحة القسم، وبعده 2، 3... المنتجات بدون رقم تطلع بعدهم بترتيب عشوائي يتغير كل يوم. (نسخة 2.1.0 وفوگ)' }),
           field('الفئة *', f.category),
           field('الكمية بالمخزون *', f.stock, { help: 'إذا صارت 0 المنتج يختفي من التطبيق.' }),
           field('السعر (د.ع) *', f.price),
@@ -4691,6 +4703,7 @@
     renderStaffCard();
     $('appui-home').replaceChildren(el('div', { class: 'muted', text: 'جاري التحميل...' }));
     $('appui-row').replaceChildren();
+    $('appui-cards').replaceChildren();
     $('appui-update').replaceChildren();
     if (!adm.categories.length) await loadCategories();
     // صف المنتجات يحتاج قائمة المنتجات (البحث والصور والمخزون)
@@ -4700,6 +4713,7 @@
     const s = data || {};
     renderAppUiHome(s);
     renderAppUiRow(s);
+    renderAppUiCards(s);
     renderAppUiUpdate(s);
   }
 
@@ -4868,6 +4882,36 @@
     refresh();
   }
 
+  // كروت أسطر الرئيسية (التطبيق 2.1.0 وفوگ): سطر "القطعة الوحدة" تحت سعر الجملة. مطفي = الصورة أطول بمكانه.
+  function renderAppUiCards(s) {
+    if (!('home_card_unit_price' in s)) {
+      $('appui-cards').replaceChildren(
+        el('h3', { text: '🧾 كروت الرئيسية', style: 'margin:0' }),
+        el('div', { class: 'help', text: 'يحتاج تحديث بالقاعدة (عمود home_card_unit_price).' }));
+      return;
+    }
+    const on = el('input', { type: 'checkbox' });
+    on.checked = s.home_card_unit_price === true;
+    const err = el('div', { class: 'error', role: 'alert' });
+    const save = el('button', { class: 'btn btn-primary', type: 'button' }, 'حفظ');
+    save.addEventListener('click', async () => {
+      err.textContent = '';
+      save.disabled = true;
+      const row = { home_card_unit_price: on.checked, updated_at: new Date().toISOString() };
+      const { error } = await db.from('store_settings').update(row).eq('id', 1);
+      save.disabled = false;
+      if (error) { err.textContent = friendlyError(error); return; }
+      toast(on.checked ? 'انحفظ ✅ سعر القطعة الوحدة يطلع بكروت الرئيسية' : 'انحفظ ✅ سعر القطعة الوحدة مخفي والصور أكبر');
+    });
+    $('appui-cards').replaceChildren(
+      el('h3', { text: '🧾 كروت الرئيسية', style: 'margin:0' }),
+      el('div', { class: 'help', text: 'تحت سعر الجملة ("جملة 12+ بـ 1,750") يطلع سطر "القطعة الوحدة 2,500". إذا مطفي، صورة المنتج تصير أطول بمكانه. يتغير بالتطبيق خلال دقايق بدون تحديث (نسخة 2.1.0 وفوگ).' }),
+      el('label', { class: 'check' }, on, 'إظهار سعر القطعة الوحدة بكروت الرئيسية'),
+      err,
+      el('div', null, save),
+    );
+  }
+
   function renderAppUiHome(s) {
     const curCat = Number(s.home_default_category ?? 0);
     const curSort = s.home_default_sort || 'bestSelling';
@@ -4893,7 +4937,7 @@
     });
     $('appui-home').replaceChildren(
       el('h3', { text: '🏠 الرئيسية أول ما ينفتح التطبيق', style: 'margin:0' }),
-      el('div', { class: 'help', text: 'القسم والترتيب اللي تبين بالرئيسية أول ما الزبون يفتح التطبيق. الزبون يگدر يغيّرهم عادي. إذا القسم المختار ما بيه منتجات متوفرة، التطبيق يرجع لـ "الكل". يشتغل من نسخة 2.0.5 وفوگ؛ النسخ الأقدم تبقى على "الكل + الأكثر مبيعاً".' }),
+      el('div', { class: 'help', text: 'القسم والترتيب اللي تبين بالرئيسية أول ما الزبون يفتح التطبيق. الزبون يگدر يغيّرهم عادي. إذا القسم المختار ما بيه منتجات متوفرة، التطبيق يرجع لـ "الكل". يشتغل من نسخة 2.0.5 وفوگ؛ النسخ الأقدم تبقى على "الكل + الأكثر مبيعاً". من نسخة 2.1.0 الرئيسية صارت أسطر، فهذا الإعداد يأثر بس على النسخ الأقدم.' }),
       el('div', { class: 'form-grid' },
         el('div', null, el('label', { class: 'lbl', text: 'القسم' }), cat),
         el('div', null, el('label', { class: 'lbl', text: 'الترتيب' }), sort),
