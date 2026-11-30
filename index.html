@@ -594,6 +594,12 @@
         <option value="in">المتوفرة</option>
         <option value="out">المخفية (نفدت)</option>
       </select>
+      <select class="field" id="prod-flag" style="width:auto" aria-label="تصميماتنا ومن اختيارنا">
+        <option value="all">🎨⭐ الكل</option>
+        <option value="any">المأشرة بس (🎨 أو ⭐)</option>
+        <option value="design">🎨 من تصميماتنا</option>
+        <option value="featured">⭐ من اختيارنا</option>
+      </select>
       <button class="btn btn-primary" id="prod-new" type="button">+ منتج جديد</button>
     </div>
     <div class="muted" id="prod-count" style="font-size:13px;margin-bottom:8px"></div>
@@ -1469,7 +1475,7 @@
   // ================= المنتجات والمقاطع =================
   const BUCKET = 'hijabat';
   const MAX_VIDEO_MB = 50;
-  const PRODUCT_COLS = 'id, name, price, old_price, stock, product_cost, category_id, colors, description, is_offer, offer_ends_at, image_url, sales_count, created_at, bulk_tiers, unit_tiers, offer_group, is_wholesale, min_qty';
+  const PRODUCT_COLS = 'id, name, price, old_price, stock, product_cost, category_id, colors, description, is_offer, offer_ends_at, image_url, sales_count, created_at, bulk_tiers, unit_tiers, offer_group, is_wholesale, min_qty, is_our_design, is_featured';
   const adm = {
     section: 'orders',
     categories: [],
@@ -1480,6 +1486,7 @@
     search: '',
     cat: 0,
     stock: 'all',
+    flag: 'all',
   };
 
   function showSection(name) {
@@ -1542,6 +1549,9 @@
       if (adm.cat && p.category_id !== adm.cat) return false;
       if (adm.stock === 'in' && !(p.stock > 0)) return false;
       if (adm.stock === 'out' && p.stock > 0) return false;
+      if (adm.flag === 'any' && !p.is_our_design && !p.is_featured) return false;
+      if (adm.flag === 'design' && !p.is_our_design) return false;
+      if (adm.flag === 'featured' && !p.is_featured) return false;
       if (q && !(p.name || '').includes(q) && String(p.id) !== q) return false;
       return true;
     });
@@ -1564,6 +1574,8 @@
           ),
           el('div', { class: 'prod-meta', style: 'margin-top:4px' },
             stock > 0 ? el('span', { class: 'badge green', text: `المخزون ${stock}` }) : el('span', { class: 'badge red', text: 'مخفي / نفد' }),
+            p.is_our_design ? el('span', { class: 'badge orange', text: '🎨 تصميماتنا' }) : null,
+            p.is_featured ? el('span', { class: 'badge orange', text: '⭐ من اختيارنا' }) : null,
             p.is_offer ? el('span', { class: 'badge orange', text: 'عرض' }) : null,
             (p.colors || []).length ? el('span', { class: 'badge', text: `${p.colors.length} ألوان` }) : null,
             (p.bulk_tiers || []).length ? el('span', { class: 'badge orange', text: 'عرض كمية' }) : null,
@@ -1622,7 +1634,7 @@
   function openProductEditor(product) {
     const dlg = $('product-dialog');
     const isNew = !product;
-    const p = product || { name: '', price: '', old_price: '', stock: 1, product_cost: '', category_id: adm.cat || (adm.categories[0] || {}).id, colors: [], description: '', is_offer: false, offer_ends_at: null, image_url: [], bulk_tiers: [], unit_tiers: null, offer_group: null, is_wholesale: false, min_qty: null };
+    const p = product || { name: '', price: '', old_price: '', stock: 1, product_cost: '', category_id: adm.cat || (adm.categories[0] || {}).id, colors: [], description: '', is_offer: false, offer_ends_at: null, image_url: [], bulk_tiers: [], unit_tiers: null, offer_group: null, is_wholesale: false, min_qty: null, is_our_design: false, is_featured: false };
     // كل صورة: { url } موجودة أو { file, preview } جديدة
     let images = (p.image_url || []).map((url) => ({ url }));
 
@@ -1639,6 +1651,8 @@
       ends: el('input', { class: 'field', type: 'datetime-local', dir: 'ltr' }),
       group: el('input', { class: 'field', maxlength: 60, list: 'offer-groups', placeholder: 'مثال: برا 8 آلاف' }),
       wholesale: el('input', { type: 'checkbox' }),
+      ourDesign: el('input', { type: 'checkbox' }),
+      featured: el('input', { type: 'checkbox' }),
       minQty: el('input', { class: 'field', type: 'number', min: 2, step: 1, inputmode: 'numeric', dir: 'ltr', placeholder: 'مثال: 12' }),
       files: el('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden' }),
     };
@@ -1652,6 +1666,8 @@
     f.offer.checked = !!p.is_offer;
     f.group.value = p.offer_group || '';
     f.wholesale.checked = !!p.is_wholesale;
+    f.ourDesign.checked = !!p.is_our_design;
+    f.featured.checked = !!p.is_featured;
     f.minQty.value = p.min_qty ?? '';
     if (p.offer_ends_at) {
       const d = new Date(p.offer_ends_at);
@@ -1899,6 +1915,8 @@
           unit_tiers: [...unitTiers, ...extraUnit, ...(fdT ? [fdT] : [])],
           offer_group: offerGroup,
           is_wholesale: f.wholesale.checked,
+          is_our_design: f.ourDesign.checked,
+          is_featured: f.featured.checked,
           min_qty: minQty,
           ...extra,
         };
@@ -1932,6 +1950,11 @@
         el('div', { class: 'form-grid' },
           field('الصور (الأولى هي الرئيسية)', el('div', null, thumbs, f.files), { full: true, help: 'تنضغط تلقائياً قبل الرفع حتى تفتح بسرعة بالتطبيق.' }),
           field('اسم المنتج *', f.name, { full: true }),
+          el('div', { class: 'full' },
+            el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap' },
+              el('label', { class: 'check' }, f.ourDesign, '🎨 من تصميماتنا'),
+              el('label', { class: 'check' }, f.featured, '⭐ من اختيارنا')),
+            el('div', { class: 'help', text: 'يطلع بسطر «تصميماتنا» أو «من اختيارنا» بالرئيسية (النسخة الجديدة من التطبيق)، إذا متوفر، والأحدث أول.' })),
           field('الفئة *', f.category),
           field('الكمية بالمخزون *', f.stock, { help: 'إذا صارت 0 المنتج يختفي من التطبيق.' }),
           field('السعر (د.ع) *', f.price),
@@ -3776,6 +3799,7 @@
   });
   $('prod-cat').addEventListener('change', (ev) => { adm.cat = Number(ev.target.value); renderProducts(); });
   $('prod-stock').addEventListener('change', (ev) => { adm.stock = ev.target.value; renderProducts(); });
+  $('prod-flag').addEventListener('change', (ev) => { adm.flag = ev.target.value; renderProducts(); });
 
   // ---------- المؤثرين ----------
   // كل مؤثر إله كوبون (خصم على كل طلب) وعمولة على كل طلب يوصل بكوده (تنحسب لما الطلب يصير "مكتمل").
