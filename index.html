@@ -206,6 +206,41 @@
   dialog.sheet .sheet-head h3 { margin: 0; flex: 1; }
   dialog.sheet .sheet-body { padding: 16px; }
   dialog.sheet .sheet-foot { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  /* تعديل منتجات الطلب */
+  .ed-line { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--surface); }
+  .ed-line img, .ed-line .ph { width: 52px; height: 60px; border-radius: 8px; object-fit: cover; background: #F0ECE8; flex: none; }
+  .ed-line.warn { border-color: #F3B4AE; background: #FFF6F5; }
+  .ed-line.added { border-color: #B9DFC1; background: #F4FBF5; }
+  .ed-line.gift { opacity: .8; }
+  .ed-main { flex: 1; min-width: 0; }
+  .ed-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .ed-row select.field { width: auto; max-width: 100%; min-height: 36px; padding-block: 4px; }
+  .ed-qty { display: flex; align-items: center; gap: 8px; }
+  .ed-qty b { min-width: 22px; text-align: center; }
+  .ed-price { text-align: end; min-width: 84px; }
+  .ed-price .muted { font-size: 12px; }
+  .ed-add { margin: 6px 0 12px; }
+  .ed-results { display: grid; gap: 4px; margin-top: 6px; max-height: 280px; overflow: auto; }
+  .ed-results:empty { display: none; }
+  .ed-hit { display: flex; align-items: center; gap: 10px; text-align: start; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 8px; cursor: pointer; font: inherit; color: inherit; }
+  .ed-hit:hover, .ed-hit:focus-visible { border-color: var(--brand); }
+  .ed-hit img, .ed-hit .ph { width: 34px; height: 40px; border-radius: 6px; object-fit: cover; background: #F0ECE8; flex: none; }
+  .ed-hit-name { flex: 1; min-width: 0; font-weight: 600; }
+  .ed-sum { display: flex; align-items: stretch; gap: 10px; margin-top: 6px; }
+  .ed-col { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 4px; font-size: 14px; }
+  .ed-col.new { border-color: #FFD9C7; background: #FFF7F2; }
+  .ed-col .tot { border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 4px; font-weight: 700; }
+  .ed-arrow { align-self: center; font-size: 22px; color: var(--brand-dark); }
+  .ed-msg { margin-top: 10px; display: grid; gap: 6px; }
+  .ed-msg:empty { display: none; }
+  .ed-warn { color: var(--brand-dark); font-size: 13px; font-weight: 600; }
+  @media (max-width: 600px) {
+    .ed-line { flex-wrap: wrap; }
+    .ed-main { flex-basis: calc(100% - 64px); }
+    .ed-price { margin-inline-start: auto; }
+    .ed-sum { flex-direction: column; }
+    .ed-arrow { transform: rotate(-90deg); }
+  }
   .clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
   .clip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: grid; }
   .clip-card video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; }
@@ -1176,7 +1211,8 @@
     if (!items.some((i) => i.color) && addr.colors) lines.push(`الألوان: ${addr.colors}`);
     lines.push(`المبلغ المطلوب: ${money(order.total_amount)} د.ع`);
     (order.options || []).forEach((o) => lines.push(`📌 ${o}`));
-    if (order.admin_note) lines.push(`ملاحظة: ${order.admin_note}`);
+    const note = (order.admin_note || '').split('\n').filter((l) => !l.trim().startsWith('✏️')).join('\n').trim();
+    if (note) lines.push(`ملاحظة: ${note}`);
     return lines.join('\n');
   }
 
@@ -1271,6 +1307,10 @@
               : null,
             el('div', { class: 'row grand' }, el('span', { text: 'المطلوب من الزبون' }), el('span', null, numEl(order.total_amount), ' د.ع')),
           ),
+          canEditItems(order)
+            ? el('div', { class: 'd-actions' },
+                el('button', { class: 'btn btn-sm', type: 'button', 'data-action': 'edit-items', onclick: () => openOrderEditor(order) }, '✏️ تعديل المنتجات'))
+            : null,
         ),
 
         el('div', { class: 'd-sec' },
@@ -1358,6 +1398,254 @@
       if (d._token !== renderToken) return;
       itemsBox.replaceChildren(el('div', { class: 'error', text: friendlyError(e) }));
     }
+  }
+
+  // ================= تعديل منتجات الطلب =================
+  // لون خلصان، إضافة منتج، حذف منتج، تغيير الكمية. الأسعار والتوصيل والمخزون يحسبهن السيرفر
+  // (public.admin_edit_order) بنفس حساب الطلب، وكل تغيير يسوي معاينة حتى يبين المجموع قبل الحفظ.
+  const EDITABLE_STATUSES = ['قيد المراجعة', 'طلب مثبت', 'مجهز'];
+  const canEditItems = (order) => order.source === 'app_v2' && EDITABLE_STATUSES.includes(normStatus(order.status));
+
+  async function openOrderEditor(order) {
+    const { data: rows, error } = await db.from('order_items')
+      .select('id, product_id, product_name, product_image, color, quantity, unit_price, gift_offer_id')
+      .eq('order_id', order.id).order('id');
+    if (error) { toast(friendlyError(error), true); return; }
+    // المنتجات المتوفرة (للإضافة) + منتجات الطلب نفسها (حتى لو خلصت) بألوانها الحالية
+    const lineIds = [...new Set((rows || []).map((r) => r.product_id).filter(Boolean))];
+    const { data: prods, error: pErr } = await db.from('products')
+      .select('id, name, price, stock, colors, image_url')
+      .or('stock.gt.0' + (lineIds.length ? `,id.in.(${lineIds.join(',')})` : ''))
+      .order('id', { ascending: false });
+    if (pErr) { toast(friendlyError(pErr), true); return; }
+    const products = prods || [];
+    const prodOf = (id) => products.find((p) => p.id === id);
+
+    const gifts = (rows || []).filter((r) => r.gift_offer_id);
+    const orphans = (rows || []).filter((r) => !r.gift_offer_id && !r.product_id);
+    const lines = (rows || []).filter((r) => !r.gift_offer_id && r.product_id).map((r) => ({
+      itemId: r.id, pid: r.product_id, name: r.product_name, image: r.product_image,
+      color: r.color || '', origColor: r.color || '', qty: r.quantity, isNew: false,
+    }));
+
+    const payload = () => lines.map((l) => ({ item_id: l.itemId || null, product_id: l.pid, color: l.color || null, quantity: l.qty }));
+    let preview = null;
+    let previewKey = '';
+    let seq = 0;
+    let timer = null;
+    const fresh = () => !!preview && previewKey === JSON.stringify(payload());
+
+    const dlg = el('dialog', { class: 'sheet', 'aria-label': `تعديل منتجات الطلب #${order.id}` });
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => { clearTimeout(timer); seq++; dlg.remove(); });
+
+    const list = el('div');
+    const search = el('input', { class: 'field', type: 'search', placeholder: '+ إضافة منتج: اكتبوا اسم المنتج أو رقمه', 'aria-label': 'إضافة منتج' });
+    const results = el('div', { class: 'ed-results' });
+    const sum = el('div', { class: 'ed-sum' });
+    const msg = el('div', { class: 'ed-msg', role: 'status' });
+    const note = el('input', { class: 'field', maxlength: 300, 'aria-label': 'ملاحظة التعديل', placeholder: 'مثلاً: طلبت أزرق بدل الكحلي (على الخاص)' });
+    const notify = el('input', { type: 'checkbox' });
+    notify.checked = true;
+    const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', disabled: true }, 'حفظ التعديل');
+
+    // ألوان المنتج المتوفرة، واللون القديم إذا خلص (يبقى مسموح بس ينعلّم)
+    function colorOptions(l) {
+      const p = prodOf(l.pid);
+      const avail = p && Array.isArray(p.colors) ? p.colors : [];
+      const opts = [...avail];
+      if (l.origColor && !opts.includes(l.origColor)) opts.unshift(l.origColor);
+      return { avail, opts };
+    }
+    const isOut = (l, avail) => !!l.color && l.color !== 'مكس ألوان' && avail.length > 0 && !avail.includes(l.color);
+    const needsColor = (l) => colorOptions(l).opts.length > 0 && !l.color;
+
+    function renderLines() {
+      const after = fresh() ? preview.after.lines : null;
+      list.replaceChildren(
+        ...lines.map((l, i) => {
+          const { avail, opts } = colorOptions(l);
+          const out = isOut(l, avail);
+          let sel = null;
+          if (opts.length) {
+            sel = el('select', { class: 'field', 'aria-label': `لون ${l.name}` },
+              l.color ? null : el('option', { value: '', text: 'اختاروا اللون' }),
+              ...opts.map((c) => el('option', { value: c, text: !avail.includes(c) && c !== 'مكس ألوان' ? `⚠️ ${c} (خلصان)` : c })));
+            sel.value = l.color;
+            sel.addEventListener('change', () => { l.color = sel.value; changed(); });
+          }
+          const unit = after && after[i] ? Number(after[i].unit) : null;
+          return el('div', { class: 'ed-line' + (out || needsColor(l) ? ' warn' : '') + (l.isNew ? ' added' : '') },
+            l.image ? el('img', { src: l.image, alt: '', loading: 'lazy' }) : el('div', { class: 'ph' }),
+            el('div', { class: 'ed-main' },
+              el('div', { class: 'prod-name' }, l.name, ' ', el('span', { class: 'muted num', text: '#' + l.pid }),
+                l.isNew ? el('span', { class: 'badge green', text: 'جديد', style: 'margin-inline-start:6px' }) : null),
+              sel ? el('div', { class: 'ed-row' },
+                el('label', { class: 'lbl', style: 'margin:0', text: 'اللون' }), sel,
+                out ? el('span', { class: 'badge red', text: 'اللون خلصان، اختاروا بديل' }) : null) : null,
+            ),
+            el('div', { class: 'ed-qty' },
+              el('button', { class: 'btn btn-sm', type: 'button', 'aria-label': 'نقّص', disabled: l.qty <= 1, onclick: () => { if (l.qty > 1) { l.qty--; changed(); } } }, '−'),
+              el('b', { class: 'num', text: String(l.qty) }),
+              el('button', { class: 'btn btn-sm', type: 'button', 'aria-label': 'زيد', disabled: l.qty >= 100, onclick: () => { if (l.qty < 100) { l.qty++; changed(); } } }, '+')),
+            el('div', { class: 'ed-price' },
+              unit != null ? el('b', null, numEl(unit * l.qty)) : el('b', { class: 'muted', text: '…' }),
+              unit != null ? el('div', { class: 'muted' }, numEl(unit), ' للقطعة') : null),
+            el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: 'حذف من الطلب', 'aria-label': `حذف ${l.name}`, onclick: () => { lines.splice(i, 1); changed(); } }, '✕'),
+          );
+        }),
+        ...orphans.map((r) => el('div', { class: 'ed-line warn' },
+          el('div', { class: 'ph' }),
+          el('div', { class: 'ed-main' },
+            el('div', { class: 'prod-name', text: r.product_name }),
+            el('div', { class: 'help', style: 'margin:2px 0 0', text: 'هذا المنتج انحذف من المتجر، فراح ينشال من الطلب وية الحفظ' })))),
+        ...gifts.map((g) => el('div', { class: 'ed-line gift' },
+          g.product_image ? el('img', { src: g.product_image, alt: '', loading: 'lazy' }) : el('div', { class: 'ph' }),
+          el('div', { class: 'ed-main' },
+            el('div', { class: 'prod-name', text: `${g.product_name} · ${g.color || '🎁 هدية'}` }),
+            el('div', { class: 'help', style: 'margin:2px 0 0', text: 'الهدية تبقى مثل ما هي' })))),
+      );
+    }
+
+    function renderSum() {
+      const b = fresh() && preview.before ? preview.before
+        : { price: order.price, delivery: order.delivery_cost, discount: order.discount_amount, total: order.total_amount };
+      const a = fresh() ? preview.after : null;
+      const col = (title, x, cls, extra) => el('div', { class: 'ed-col' + (cls ? ' ' + cls : '') },
+        el('div', { class: 'muted', text: title }),
+        el('div', null, 'المنتجات ', x ? numEl(x.price) : el('span', { class: 'muted', text: '…' })),
+        el('div', null, 'التوصيل ', x ? numEl(x.delivery) : el('span', { class: 'muted', text: '…' }),
+          x && Number(x.delivery) === 0 ? el('span', { class: 'muted', text: ' (مجاني)' }) : null),
+        x && Number(x.discount) > 0 ? el('div', null, 'الخصم ', el('span', { class: 'num', text: '-' + money(x.discount) })) : null,
+        el('div', { class: 'tot' }, 'المجموع ', x ? numEl(x.total) : el('span', { class: 'muted', text: '…' }), extra || null),
+      );
+      let diff = null;
+      if (a) {
+        const d = Math.round(Number(a.total) - Number(b.total));
+        if (d !== 0) diff = el('span', { class: 'badge ' + (d > 0 ? 'orange' : 'green'), dir: 'ltr', style: 'margin-inline-start:6px', text: (d > 0 ? '+' : '-') + money(Math.abs(d)) });
+      }
+      sum.replaceChildren(col('قبل التعديل', b), el('div', { class: 'ed-arrow', text: '←', 'aria-hidden': 'true' }), col('بعد التعديل', a, 'new', diff));
+    }
+
+    function showMsg(errors, warnings, hint) {
+      msg.replaceChildren(
+        ...errors.map((t) => el('div', { class: 'error', text: t })),
+        ...warnings.map((t) => el('div', { class: 'ed-warn', text: '⚠️ ' + t })),
+        ...(hint ? [el('div', { class: 'help', style: 'margin:0', text: hint })] : []),
+      );
+    }
+
+    function changed() {
+      renderLines();
+      renderSum();
+      saveBtn.disabled = true;
+      clearTimeout(timer);
+      timer = setTimeout(runPreview, 350);
+    }
+
+    async function runPreview() {
+      const my = ++seq;
+      if (!lines.length) {
+        showMsg(['الطلب لازم بيه منتج واحد على الأقل. لإلغاء الطلب كله غيّروا حالته لملغي.'], []);
+        return;
+      }
+      if (lines.some(needsColor)) {
+        showMsg(['اختاروا لون لكل منتج.'], []);
+        return;
+      }
+      const key = JSON.stringify(payload());
+      const { data, error: e } = await db.rpc('admin_edit_order', { p_order_id: order.id, p_items: payload(), p_preview: true });
+      if (my !== seq || !dlg.isConnected) return;
+      if (e) { preview = null; renderLines(); renderSum(); showMsg([friendlyError(e)], []); return; }
+      preview = data;
+      previewKey = key;
+      renderLines();
+      renderSum();
+      const probs = (data && data.stock_problems) || [];
+      const errors = probs.map((p) => `المخزون ما يكفي: ${p.name} (نحتاج ${p.need} زيادة، والمتوفر ${p.stock})`);
+      const unchanged = data && data.changed === false;
+      const same = data && data.after && data.after.same_products;
+      showMsg(errors, (data && data.warnings) || [],
+        unchanged ? 'ما تغيّر شي بعد. غيّروا لون أو كمية، أو ضيفوا أو احذفوا منتج.'
+          : same ? 'تبديل ألوان بس، فالمبالغ تبقى نفسها.' : '');
+      saveBtn.disabled = !!(errors.length || unchanged);
+    }
+
+    search.addEventListener('input', () => {
+      const q = search.value.trim();
+      if (!q) { results.replaceChildren(); return; }
+      const qid = q.replace(/^#/, '');
+      const hits = products
+        .filter((p) => Number(p.stock) > 0 && ((p.name || '').includes(q) || String(p.id) === qid))
+        .slice(0, 8);
+      results.replaceChildren(...(hits.length ? hits.map((p) => {
+        const img = Array.isArray(p.image_url) ? p.image_url[0] : null;
+        return el('button', {
+          class: 'ed-hit', type: 'button',
+          onclick: () => {
+            const colors = Array.isArray(p.colors) ? p.colors : [];
+            lines.push({ itemId: null, pid: p.id, name: p.name, image: img, color: colors.length === 1 ? colors[0] : '', origColor: '', qty: 1, isNew: true });
+            search.value = '';
+            results.replaceChildren();
+            changed();
+          },
+        },
+          img ? el('img', { src: img, alt: '', loading: 'lazy' }) : el('div', { class: 'ph' }),
+          el('span', { class: 'ed-hit-name' }, p.name, ' ', el('span', { class: 'muted num', text: '#' + p.id })),
+          el('span', { class: 'muted' }, numEl(p.price), ' د.ع · ', el('span', { class: 'num', text: String(p.stock) }), ' قطعة'));
+      }) : [el('div', { class: 'muted', text: 'ماكو منتج متوفر بهذا الاسم أو الرقم' })]));
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      if (!fresh() || !preview.after) return;
+      const a = preview.after;
+      const was = preview.before ? preview.before.total : order.total_amount;
+      const ok = await confirmDialog(`حفظ تعديل الطلب #${order.id}؟`,
+        `المجموع يصير ${money(a.total)} د.ع (كان ${money(was)}). المخزون يتعدل وحده.`
+          + (notify.checked ? ' ويوصل إشعار للزبون إذا عنده التطبيق.' : ''), 'حفظ');
+      if (!ok || !dlg.isConnected) return;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'جاري الحفظ...';
+      const { error: e } = await db.rpc('admin_edit_order', {
+        p_order_id: order.id, p_items: payload(), p_note: note.value.trim() || null,
+        p_notify: notify.checked, p_preview: false,
+      });
+      if (e) {
+        showMsg([friendlyError(e)], []);
+        saveBtn.textContent = 'حفظ التعديل';
+        saveBtn.disabled = false;
+        return;
+      }
+      const { data: freshOrder } = await db.from('orders').select(ORDER_COLUMNS).eq('id', order.id).maybeSingle();
+      const idx = state.orders.findIndex((o) => o.id === order.id);
+      if (freshOrder && idx >= 0) state.orders[idx] = freshOrder;
+      state.itemsCache.delete(order.id);
+      dlg.close();
+      renderAll();
+      toast(`انعدل الطلب #${order.id} ✓ المجموع ${money(a.total)} د.ع`);
+    });
+
+    dlg.replaceChildren(
+      el('div', { class: 'sheet-head' },
+        el('h3', { text: `✏️ تعديل منتجات الطلب #${order.id}` }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => dlg.close(), 'aria-label': 'إغلاق' }, '✕')),
+      el('div', { class: 'sheet-body' },
+        el('div', { class: 'help', style: 'margin:0 0 10px' },
+          `${order.customer_name || ''} · ${order.governorate || ''} · الحالة: `, el('b', { text: normStatus(order.status) }),
+          '. الأسعار والتوصيل يحسبهن السيرفر مثل الطلب العادي (الجملة، عروض الكمية، التوصيل المجاني)، والمخزون يتعدل وحده. الخصم يبقى نفسه. تبديل لون بس ما يغيّر المبالغ.'),
+        list,
+        el('div', { class: 'ed-add' }, search, results),
+        sum,
+        msg,
+        el('div', { style: 'margin-top:12px' }, el('label', { class: 'lbl', text: 'ملاحظة التعديل (تنضاف لملاحظة الطلب الداخلية)' }), note),
+        el('label', { class: 'check', style: 'margin-top:10px' }, notify, 'أبلغ الزبون بإشعار إن طلبه انعدل (إذا عنده التطبيق)'),
+      ),
+      el('div', { class: 'sheet-foot' }, saveBtn, el('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'إلغاء')),
+    );
+    renderLines();
+    renderSum();
+    dlg.showModal();
+    runPreview();
   }
 
   // ================= الجلسة =================
