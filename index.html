@@ -175,6 +175,10 @@
   .prod-list { display: grid; gap: 8px; }
   .prod-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 8px 8px; text-align: start; width: 100%; }
   .prod-row:hover { border-color: #D9D2CB; }
+  .log-row { display: grid; gap: 2px; width: 100%; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; color: inherit; font: inherit; cursor: pointer; }
+  .log-row:hover { border-color: #D9D2CB; }
+  .log-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .log-what { font-size: 13px; color: var(--muted); }
   .prod-row img, .prod-row .ph { width: 64px; height: 80px; border-radius: 10px; object-fit: cover; background: #F0ECE8; }
   .prod-name { font-weight: 600; }
   .prod-meta { font-size: 13px; color: var(--muted); display: flex; gap: 4px 12px; flex-wrap: wrap; }
@@ -637,6 +641,7 @@
         <option value="ranked">📌 المرتّبة</option>
       </select>
       <button class="btn btn-primary" id="prod-new" type="button">+ منتج جديد</button>
+      <button class="btn hidden" id="prod-log" type="button" title="منو أضاف أو عدّل منتج، وشنو غيّر">🕘 السجل</button>
     </div>
     <div class="muted" id="prod-count" style="font-size:13px;margin-bottom:8px"></div>
     <div class="prod-list" id="prod-list"></div>
@@ -1650,7 +1655,7 @@
 
   // ================= الجلسة =================
   async function showApp() {
-    // admin = كل الأقسام، staff (موظف) = الطلبات والدردشة بس
+    // admin = كل الأقسام، staff (موظف) = الطلبات والدردشة، والمنتجات إذا الأدمن شغّلها عنده (🛍️ بكارت الموظفين)
     const { data: role, error } = await db.rpc('my_staff_role');
     if (error || !role) {
       await db.auth.signOut();
@@ -1658,9 +1663,16 @@
       return;
     }
     adm.role = role;
+    adm.canProducts = role === 'admin';
+    if (role !== 'admin') {
+      const { data: cp } = await db.rpc('can_edit_products');
+      adm.canProducts = cp === true;
+    }
+    const staffSections = ['orders', 'chat', ...(adm.canProducts ? ['products'] : [])];
     document.querySelectorAll('.section-nav button').forEach((b) => {
-      b.classList.toggle('hidden', role !== 'admin' && !['orders', 'chat'].includes(b.dataset.section));
+      b.classList.toggle('hidden', role !== 'admin' && !staffSections.includes(b.dataset.section));
     });
+    $('prod-log').classList.toggle('hidden', role !== 'admin');
     $('login').classList.add('hidden');
     $('app').classList.remove('hidden');
     updateNotifyBtn();
@@ -2134,6 +2146,16 @@
       return out.sort((a, b) => a.qty - b.qty);
     }
 
+    // آخر تعديلات هذا المنتج (للأدمن): منو وشنو غيّر
+    const hist = el('div', { class: 'help', style: 'margin-top:12px' });
+    if (!isNew && adm.role === 'admin') {
+      db.rpc('admin_product_edits', { p_product_id: p.id, p_limit: 3 }).then(({ data }) => {
+        if (!hist.isConnected || !Array.isArray(data) || !data.length) return;
+        hist.replaceChildren(el('b', { text: '🕘 آخر التعديلات' }),
+          ...data.map((e) => el('div', { text: `${fmtWhen(e.created_at)} · ${e.who || '—'}: ${describeEdit(e)}` })));
+      });
+    }
+
     const err = el('div', { class: 'error', role: 'alert' });
     const saveBtn = el('button', { class: 'btn btn-primary', type: 'button' }, isNew ? 'إضافة المنتج' : 'حفظ التعديلات');
 
@@ -2223,10 +2245,8 @@
           min_qty: minQty,
           ...extra,
         };
-        const q = isNew
-          ? db.from('products').insert(payload).select(PRODUCT_COLS).single()
-          : db.from('products').update(payload).eq('id', p.id).select(PRODUCT_COLS).single();
-        const { data, error } = await q;
+        // الحفظ من دالة بالسيرفر (للأدمن والموظف): تفحص الصلاحية وتسجّل منو غيّر شنو بـ«🕘 السجل»
+        const { data, error } = await db.rpc('admin_save_product', { p_id: isNew ? null : p.id, p_data: payload });
         if (error) throw error;
         // السيرفر ينقل الكلفة للجدول الخاص ويرجّعها فارغة، فنعرض القيمة اللي انحفظت
         if (cost != null) data.product_cost = cost;
@@ -2278,6 +2298,7 @@
           field('ينتهي العرض (اختياري)', f.ends, { help: 'إذا حددته، يظهر عدّاد تنازلي بعروض الفلاش. لما يخلص الوقت العرض يخلص فعلاً: إذا اكو سعر قديم مشطوب، السعر يرجع له تلقائياً والمنتج يطلع من العروض.' }),
           field('كلفة الشراء (داخلي)', f.cost, { help: 'لحساب الربح، ما تنعرض بصفحة المنتج.' }),
         ),
+        hist,
         err,
       ),
       el('div', { class: 'sheet-foot' },
@@ -2293,6 +2314,82 @@
     );
     dlg.showModal();
     if (isNew) setTimeout(() => f.name.focus(), 50);
+  }
+
+  // ---------- 🕘 سجل تعديلات المنتجات (أدمن بس) ----------
+  // كل حفظ من محرر المنتج (أدمن أو موظف) ينسجل بالسيرفر (admin_save_product): {حقل: [قبل، بعد]}
+  const EDIT_FIELDS = {
+    name: 'الاسم', category_id: 'الفئة', price: 'السعر', old_price: 'السعر قبل الخصم', stock: 'المخزون', product_cost: 'الكلفة',
+    colors: 'الألوان', description: 'الوصف', is_offer: 'قسم العروض', offer_ends_at: 'نهاية العرض', image_url: 'الصور',
+    bulk_tiers: 'عروض الكمية', unit_tiers: 'أسعار الجملة', offer_group: 'مجموعة العرض', is_wholesale: 'منتج جملة',
+    min_qty: 'أقل كمية', is_our_design: '🎨 تصميماتنا', is_featured: '⭐ من اختيارنا', home_rank: '📌 الترتيب',
+  };
+  const fmtWhen = (iso) => new Date(iso).toLocaleString('ar-IQ-u-nu-latn', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' });
+
+  function describeEdit(e) {
+    const ch = e.changes || {};
+    if (e.action === 'add') return 'أضاف المنتج' + (ch.product_cost && ch.product_cost[1] != null ? ` (الكلفة ${money(ch.product_cost[1])})` : '');
+    const val = (k, v) => {
+      if (v == null || v === '') return 'فارغ';
+      if (k === 'category_id') return catName(Number(v));
+      if (k === 'offer_ends_at') return fmtWhen(v);
+      return typeof v === 'number' ? money(v) : String(v);
+    };
+    const parts = Object.entries(ch).map(([k, v]) => {
+      const label = EDIT_FIELDS[k] || k;
+      const [a, b] = Array.isArray(v) ? v : [null, null];
+      if (typeof a === 'boolean' || typeof b === 'boolean') return `${label}: ${b ? 'تشغّل' : 'انطفى'}`;
+      if (k === 'colors') {
+        const A = a || [];
+        const B = b || [];
+        const d = [...B.filter((c) => !A.includes(c)).map((c) => '+' + c), ...A.filter((c) => !B.includes(c)).map((c) => '−' + c)];
+        return `${label}: ${d.join(' ') || 'تغيّر الترتيب'}`;
+      }
+      if (k === 'image_url') return a === b ? 'تغيّرت الصور' : `الصور من ${a} إلى ${b}`;
+      if (k === 'description' || k === 'bulk_tiers' || k === 'unit_tiers') return `تغيّر ${label}`;
+      return `${label} من ${val(k, a)} إلى ${val(k, b)}`;
+    });
+    return parts.join(' · ') || 'بدون تغيير';
+  }
+
+  async function openProductLog() {
+    const dlg = el('dialog', { class: 'sheet', 'aria-label': 'سجل تعديلات المنتجات' });
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => dlg.remove());
+    const who = el('select', { class: 'field', style: 'width:auto', 'aria-label': 'منو عدّل' });
+    const list = el('div', null, el('div', { class: 'empty', text: 'جاري التحميل...' }));
+    dlg.replaceChildren(
+      el('div', { class: 'sheet-head' },
+        el('h3', { text: '🕘 سجل تعديلات المنتجات' }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => dlg.close(), 'aria-label': 'إغلاق' }, '✕')),
+      el('div', { class: 'sheet-body' },
+        el('div', { class: 'help', style: 'margin:0 0 10px', text: 'آخر 200 إضافة وتعديل من محرر المنتجات (منكم ومن الموظفين). اضغطوا على السطر حتى ينفتح المنتج.' }),
+        el('div', { style: 'margin-bottom:10px' }, who),
+        list));
+    dlg.showModal();
+    if (!adm.productsLoaded) await loadProducts();
+    const { data, error } = await db.rpc('admin_product_edits', { p_product_id: null, p_limit: 200 });
+    if (!dlg.isConnected) return;
+    if (error) { list.replaceChildren(el('div', { class: 'empty error', text: friendlyError(error) })); return; }
+    const rows = Array.isArray(data) ? data : [];
+    const names = [...new Set(rows.map((e) => e.who || '—'))];
+    who.replaceChildren(el('option', { value: '', text: `الكل (${rows.length})` }),
+      ...names.map((n) => el('option', { value: n, text: `${n} (${rows.filter((e) => (e.who || '—') === n).length})` })));
+    const render = () => {
+      const shown = rows.filter((e) => !who.value || (e.who || '—') === who.value);
+      if (!shown.length) { list.replaceChildren(el('div', { class: 'empty', text: 'ماكو تعديلات بعد. من تنضاف أو تتعدل منتجات تطلع هنا.' })); return; }
+      list.replaceChildren(...shown.map((e) => el('button', { class: 'log-row', type: 'button', onclick: () => {
+        const p = adm.products.find((x) => x.id === e.product_id);
+        if (!p) { toast('المنتج مو موجود بالقائمة', true); return; }
+        dlg.close();
+        openProductEditor(p);
+      } },
+        el('div', { class: 'log-top' }, el('b', { text: e.who || '—' }), el('span', { class: 'muted', text: fmtWhen(e.created_at) })),
+        el('div', { class: 'prod-name', text: `${e.product_name || 'منتج'} #${e.product_id}` }),
+        el('div', { class: 'log-what', text: describeEdit(e) }))));
+    };
+    who.addEventListener('change', render);
+    render();
   }
 
   // ---------- المقاطع ----------
@@ -4096,6 +4193,7 @@
 
   document.querySelectorAll('.section-nav button').forEach((b) => b.addEventListener('click', () => showSection(b.dataset.section)));
   $('prod-new').addEventListener('click', () => openProductEditor(null));
+  $('prod-log').addEventListener('click', openProductLog);
   let prodSearchTimer;
   $('prod-search').addEventListener('input', (ev) => {
     clearTimeout(prodSearchTimer);
@@ -5500,7 +5598,7 @@
       el('div', { class: 'help', style: 'margin:0', text: 'Ctrl+Enter للإرسال. الرد يوصل للزبون بالتطبيق ويه إشعار.' }));
   }
 
-  // ---- الموظفين (أدمن بس): حساب محدود يشوف الطلبات والدردشة ----
+  // ---- الموظفين (أدمن بس): حساب محدود يشوف الطلبات والدردشة، و🛍️ المنتجات إذا انشغّلت عنده ----
   async function renderStaffCard() {
     const box = $('appui-staff');
     if (adm.role !== 'admin') { box.replaceChildren(); return; }
@@ -5521,17 +5619,30 @@
     });
     box.replaceChildren(
       el('h3', { text: '👥 الموظفين', style: 'margin:0' }),
-      el('div', { class: 'help', text: 'الموظف يسوي حساب بتطبيق MODO بإيميله، وبعدين تضيفونه هنا. يدخل لهذي الصفحة بنفس الإيميل وكلمة السر، ويشوف بس "الطلبات" و"الدردشة" (ما يشوف المنتجات والأسعار والإعدادات). وإذا سجّل دخول بتطبيق MODO بنفس الحساب، توصله إشعارات الطلبات والرسائل (من نسخة 2.0.6).' }),
+      el('div', { class: 'help', text: 'الموظف يسوي حساب بتطبيق MODO بإيميله، وبعدين تضيفونه هنا. يدخل لهذي الصفحة بنفس الإيميل وكلمة السر، ويشوف "الطلبات" و"الدردشة" بس. إذا شغّلتوا عنده 🛍️ المنتجات، يشوف قسم "المنتجات" ويضيف ويعدل (ويه الكلفة)، وكل تعديل ينسجل بـ«🕘 السجل» بقسم المنتجات. الأرباح والإعدادات والإشعارات تبقى إلكم بس. وإذا سجّل دخول بتطبيق MODO بنفس الحساب، توصله إشعارات الطلبات والرسائل (من نسخة 2.0.6).' }),
       ...(data || []).map((s) => {
         const rm = el('button', { class: 'btn btn-sm', type: 'button', style: 'color:var(--danger, #c62828)' }, 'إزالة');
         rm.addEventListener('click', async () => {
-          if (!(await confirmDialog('إزالة الموظف؟', `${s.name} (${s.email}) ما يگدر يدخل للطلبات والدردشة بعد.`, 'إزالة'))) return;
+          if (!(await confirmDialog('إزالة الموظف؟', `${s.name} (${s.email}) ما يگدر يدخل لهذي الصفحة بعد.`, 'إزالة'))) return;
           const { error: e } = await db.rpc('admin_remove_staff', { p_user_id: s.user_id });
           if (e) { toast(friendlyError(e), true); return; }
           renderStaffCard();
         });
-        return el('div', { style: 'display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0' },
-          el('b', { text: s.name }), el('span', { class: 'help', style: 'margin:0;flex:1', dir: 'ltr', text: s.email }), rm);
+        const prodCb = el('input', { type: 'checkbox' });
+        prodCb.checked = !!s.can_products;
+        prodCb.addEventListener('change', async () => {
+          prodCb.disabled = true;
+          const { error: e } = await db.rpc('admin_set_staff_products', { p_user_id: s.user_id, p_on: prodCb.checked });
+          prodCb.disabled = false;
+          if (e) { prodCb.checked = !prodCb.checked; toast(friendlyError(e), true); return; }
+          toast(prodCb.checked
+            ? `تشغّلت صلاحية المنتجات 🛍️ لـ${s.name} (القسم يبين بعد تحديث الصفحة بحساب الموظف)`
+            : `انشالت صلاحية المنتجات من ${s.name}`);
+        });
+        return el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0' },
+          el('b', { text: s.name }), el('span', { class: 'help', style: 'margin:0;flex:1', dir: 'ltr', text: s.email }),
+          el('label', { class: 'check', style: 'margin:0', title: 'يشوف قسم المنتجات ويضيف ويعدل (ويه الكلفة)' }, prodCb, '🛍️ المنتجات'),
+          rm);
       }),
       el('div', { class: 'form-grid' },
         el('div', null, el('label', { class: 'lbl', text: 'إيميل حساب الموظف' }), email),
