@@ -1,7 +1,7 @@
 {
   "name": "MODO تجهيز",
   "short_name": "MODO تجهيز",
-  "description": "تجهيز الطلبات المثبتة لموظفي MODO",
+  "description": "متابعة الطلبات وتجهيزها لموظفي MODO",
   "lang": "ar",
   "dir": "rtl",
   "id": "./",

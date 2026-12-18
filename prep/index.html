@@ -57,17 +57,36 @@
   .icon-b { width: 38px; height: 38px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; font-size: 17px; }
   .icon-b.spin { animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .tabs { display: flex; gap: 8px; margin-top: 10px; }
-  .tabs button { flex: 1; padding: 9px 0; border-radius: 12px; background: var(--soft); font-weight: 700; font-size: 14px; color: var(--muted); }
+  .brand .me { min-width: 0; white-space: nowrap; }
+  #me { display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .icon-b[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  /* تبويبات الحالات: تنسحب يمين ويسار إذا ما وسعت الشاشة */
+  .tabs { display: flex; gap: 6px; margin: 10px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 12px; background: var(--soft); font-weight: 700; font-size: 14px; color: var(--muted); white-space: nowrap; }
   .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .tabs .c { min-width: 22px; padding: 0 6px; border-radius: 99px; background: rgba(0,0,0,.07); font-size: 12px; line-height: 20px; text-align: center; }
+  .tabs .c:empty { display: none; }
+  .tabs button[aria-pressed="true"] .c { background: rgba(255,255,255,.2); }
+  .tabs button[data-tab="todo"]:not([aria-pressed="true"]) .c:not(.zero) { background: var(--brand); color: #fff; }
+  .search { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .search input { flex: 1; min-width: 0; height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 16px; background: #fff; outline: none; }
+  .search input:focus { border-color: var(--brand); }
+  .search .s-x { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--soft); color: var(--muted); font-size: 16px; }
   .list { padding: 12px 12px calc(var(--safe-b) + 24px); display: grid; gap: 10px; }
   .oc { width: 100%; text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
   .oc:active { background: #FBFAF8; }
   .oc .h { display: flex; align-items: center; gap: 8px; }
   .oc .no { font-weight: 900; font-size: 17px; }
   .oc .id { color: var(--muted); font-size: 13px; }
-  .badge { margin-inline-start: auto; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: var(--brandSoft); color: var(--brandDark); white-space: nowrap; }
-  .badge.ok { background: var(--greenSoft); color: var(--green); }
+  .badge { margin-inline-start: auto; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: var(--soft); color: var(--muted); white-space: nowrap; flex: none; }
+  /* نفس ألوان الحالات بصفحة الإدارة */
+  .st-review { background: #FFF4DB; color: #8A5A00; }
+  .st-confirmed { background: #E6F0FF; color: #1D4ED8; }
+  .st-ready { background: #F0EBFF; color: #5B3CC4; }
+  .st-done { background: var(--greenSoft); color: var(--green); }
+  .st-cancelled { background: #FDECEC; color: var(--danger); }
+  .oc.off { opacity: .72; }
   .oc .meta { font-size: 13px; color: var(--muted); line-height: 1.6; }
   .thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
   .thumbs img, .thumbs .more { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; background: var(--soft); }
@@ -76,6 +95,9 @@
   .bar i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
   .empty { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 15px; line-height: 1.8; }
   .empty b { display: block; font-size: 40px; margin-bottom: 6px; }
+  .list-note { text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; padding: 2px 8px; line-height: 1.6; }
+  .more-btn { height: 48px; border-radius: 14px; background: #fff; border: 1px solid var(--line); font-weight: 800; font-size: 15px; }
+  .more-btn:disabled { opacity: .6; }
   .install { margin: 2px 0 0; background: #fff; border: 1.5px dashed #F6C9B2; border-radius: 16px; padding: 12px; font-size: 13.5px; line-height: 1.7; display: grid; gap: 8px; }
   .install .r { display: flex; gap: 8px; align-items: center; }
   .install .x { margin-inline-start: auto; color: var(--muted); font-size: 18px; padding: 0 6px; }
@@ -88,7 +110,10 @@
   .dhead .back { width: 40px; height: 40px; border-radius: 12px; font-size: 22px; color: var(--muted); display: grid; place-items: center; }
   .dhead .t { font-weight: 900; font-size: 19px; }
   .dhead .s { color: var(--muted); font-size: 13px; }
-  .alert { margin: 10px 12px 0; border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 14px; background: #FDECEC; color: var(--danger); border: 1px solid #F5C2C2; }
+  .alert { margin: 10px 12px 0; border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 14px; line-height: 1.6; background: #FDECEC; color: var(--danger); border: 1px solid #F5C2C2; }
+  .alert.warn { background: #FFF4DB; color: #8A5A00; border-color: #F5DFAE; }
+  .alert.ok { background: var(--greenSoft); color: var(--green); border-color: var(--greenLine); }
+  .alert.edit { background: #F0EBFF; color: #5B3CC4; border-color: #DCD0FF; }
   .cust { margin: 10px 12px 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 8px 12px 12px; display: grid; gap: 2px; font-size: 14.5px; }
   .cust .l { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: start; padding: 6px 0; line-height: 1.5; cursor: pointer; }
   .cust .l:active, .cust .money:active { opacity: .6; }
@@ -161,7 +186,7 @@
   <form class="login-card" id="login-form" autocomplete="on">
     <img src="icon-192.png" alt="">
     <h1><b>MODO</b> تجهيز</h1>
-    <p>للموظفين: تجهيز الطلبات المثبتة</p>
+    <p>للموظفين: متابعة الطلبات وتجهيزها</p>
     <input class="field" id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr" required>
     <input class="field" id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr" required>
     <div class="err" id="login-err"></div>
@@ -175,11 +200,20 @@
       <div class="brand">
         <b>MODO</b> تجهيز
         <span class="me"><span id="me"></span> · <button type="button" id="logout">خروج</button></span>
+        <button class="icon-b" type="button" id="search-btn" aria-label="بحث بكل الطلبات" aria-pressed="false">🔎</button>
         <button class="icon-b" type="button" id="refresh" aria-label="تحديث">⟳</button>
       </div>
-      <div class="tabs">
-        <button type="button" data-tab="todo" aria-pressed="true">للتجهيز (<span class="num" id="c-todo">0</span>)</button>
-        <button type="button" data-tab="done" aria-pressed="false">جهزتوها اليوم (<span class="num" id="c-done">0</span>)</button>
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="todo" aria-pressed="true">للتجهيز <span class="c num" id="c-todo"></span></button>
+        <button type="button" data-tab="ready" aria-pressed="false">مجهز <span class="c num" id="c-ready"></span></button>
+        <button type="button" data-tab="review" aria-pressed="false">قيد المراجعة <span class="c num" id="c-review"></span></button>
+        <button type="button" data-tab="done" aria-pressed="false">مكتمل <span class="c num" id="c-done"></span></button>
+        <button type="button" data-tab="cancelled" aria-pressed="false">ملغي <span class="c num" id="c-cancelled"></span></button>
+        <button type="button" data-tab="all" aria-pressed="false">الكل <span class="c num" id="c-all"></span></button>
+      </div>
+      <div class="search hidden" id="search-row">
+        <input id="search" type="search" placeholder="رقم الطلب، الاسم أو رقم الهاتف" autocomplete="off" enterkeyhint="search" aria-label="بحث بكل الطلبات">
+        <button type="button" class="s-x" id="search-close" aria-label="إغلاق البحث">✕</button>
       </div>
     </div>
   </header>
@@ -204,7 +238,38 @@
   const POLL_MS = 30000;
   const TODO = 'طلب مثبت';
   const READY = 'مجهز';
-  const COLS = 'id, created_at, customer_name, customer_phone, customer_address, cart_items, status, total_amount, governorate, address_details, admin_note, status_updated_at, options';
+  const REVIEW = 'قيد المراجعة';
+  const DONE = 'مكتمل';
+  const CANCELLED = 'ملغي';
+  const PAGE = 50;          // باقي التبويبات تنجاب 50 طلب بكل مرة
+  const MAX_ROWS = 300;
+  const COLS = 'id, created_at, customer_name, customer_phone, customer_address, cart_items, status, total_amount, governorate, address_details, admin_note, status_updated_at, options, customer_change_at';
+  // كل تبويب = حالة. "للتجهيز" هو الشغل، والباقي للمتابعة
+  const TABS = [
+    { key: 'todo', status: TODO },
+    { key: 'ready', status: READY },
+    { key: 'review', status: REVIEW },
+    { key: 'done', status: DONE },
+    { key: 'cancelled', status: CANCELLED },
+    { key: 'all', status: null },
+  ];
+  const STATUS_UI = {
+    [REVIEW]: { cls: 'st-review', label: 'قيد المراجعة' },
+    [TODO]: { cls: 'st-confirmed', label: 'مثبت' },
+    [READY]: { cls: 'st-ready', label: '✓ مجهز' },
+    [DONE]: { cls: 'st-done', label: 'مكتمل' },
+    [CANCELLED]: { cls: 'st-cancelled', label: 'ملغي' },
+  };
+  const EMPTY = {
+    todo: ['🎉', 'ماكو طلبات تنتظر تجهيز هسه'],
+    ready: ['🧺', 'ماكو طلبات مجهزة هسه'],
+    review: ['⏳', 'ماكو طلبات قيد المراجعة'],
+    done: ['✅', 'ماكو طلبات مكتملة'],
+    cancelled: ['🗂️', 'ماكو طلبات ملغية'],
+    all: ['📭', 'ماكو طلبات'],
+  };
+  // سطر يضيفه تعديل المنتجات من صفحة الإدارة بالملاحظة
+  const EDIT_RE = /تعد\u0651?لت المنتجات/;
   const CHECKS_KEY = 'modo_prep_checks_v1';
   const INSTALL_KEY = 'modo_prep_install_hidden_v1';
   const OPTION_ICONS = { 'كل موديل بكيس لحاله': '📦', 'تصوير البضاعة قبل ارسالها': '📸', 'التوصيل مساءً': '🌙' };
@@ -218,12 +283,16 @@
     auth: { persistSession: true, autoRefreshToken: true },
   });
 
+  const emptyLists = () => Object.fromEntries(TABS.map((t) => [t.key, []]));
   const S = {
     tab: 'todo',
-    todo: [],
-    done: [],
-    loaded: false,
+    lists: emptyLists(),   // تبويب -> طلباته (الأحدث أول)
+    more: {},              // تبويب -> بعد أكو طلبات أقدم؟
+    fetched: new Set(),    // التبويبات اللي انجابت ولو مرة
+    counts: {},            // تبويب -> عدد طلباته كلها
+    error: '',
     items: new Map(),      // order id -> القطع
+    sigs: new Map(),       // order id -> بصمة الطلب (إذا تغيّرت، الطلب تعدّل ونعيد جلب قطعه)
     products: new Map(),   // product id -> {id, name, image_url}
     open: null,            // الطلب المفتوح
     seenTodo: null,        // أرقام الطلبات الي شفناها (لتنبيه الطلب الجديد)
@@ -231,6 +300,8 @@
     audio: null,
     installEvt: null,
     busy: false,
+    again: false,          // انطلب تحديث والتحديث شغّال: نعيده بعد ما يخلص
+    search: { open: false, q: '', seq: 0, timer: null, results: null, total: 0, loading: false, error: '', index: null, indexAt: 0, indexing: null },
   };
 
   // ================= أدوات =================
@@ -269,6 +340,43 @@
     const b = new Date(Date.now() + 3 * 3600 * 1000);
     b.setUTCHours(0, 0, 0, 0);
     return new Date(b.getTime() - 3 * 3600 * 1000).toISOString();
+  }
+  const dayFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { timeZone: TZ, day: 'numeric', month: 'long' });
+  // اليوم 3:15 م / أمس 3:15 م / 12 كانون الأول
+  function dayTime(iso) {
+    const t = new Date(iso).getTime();
+    const start = new Date(todayStartIso()).getTime();
+    if (t >= start) return `اليوم ${timeFmt.format(new Date(t))}`;
+    if (t >= start - 86400000) return `أمس ${timeFmt.format(new Date(t))}`;
+    return dayFmt.format(new Date(t));
+  }
+  // طلبات قديمة حالتها فارغة أو new = قيد المراجعة (نفس صفحة الإدارة)
+  function normStatus(s) {
+    const v = (s || '').trim();
+    return !v || v === 'new' ? REVIEW : v;
+  }
+  const tabOf = (key) => TABS.find((t) => t.key === key);
+  function statusBadge(st) {
+    const ui = STATUS_UI[st] || { cls: '', label: st };
+    return el('span', { class: 'badge ' + ui.cls, text: ui.label });
+  }
+  function whenLabel(o) {
+    const st = normStatus(o.status);
+    const at = o.status_updated_at;
+    if (at && st === READY) return `تجهّز ${dayTime(at)}`;
+    if (at && st === DONE) return `اكتمل ${dayTime(at)}`;
+    if (at && st === CANCELLED) return `انلغى ${dayTime(at)}`;
+    return timeAgo(o.created_at);
+  }
+  const noteLinesOf = (o) => (o.admin_note || '').split('\n').filter((l) => l.trim());
+  const editCount = (o) => noteLinesOf(o).filter((l) => EDIT_RE.test(l)).length;
+  const otherNote = (o) => noteLinesOf(o).some((l) => !EDIT_RE.test(l));
+  // للبحث: نفس الحرف بأشكاله (أ إ آ ا، ى ي، ة ه) وبدون تشكيل
+  function normText(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim();
   }
   function toDigits(s) {
     return String(s || '')
@@ -366,39 +474,76 @@
     writeChecks(map);
   }
   function pruneChecks() {
-    const keep = new Set(S.todo.map((o) => String(o.id)));
+    const keep = new Set(S.lists.todo.map((o) => String(o.id)));
     const map = readChecks();
     let changed = false;
     for (const k of Object.keys(map)) if (!keep.has(k)) { delete map[k]; changed = true; }
     if (changed) writeChecks(map);
   }
-
-  // ================= البيانات =================
-  async function loadOrders() {
-    const [a, b] = await Promise.all([
-      db.from('orders').select(COLS).eq('status', TODO).order('id', { ascending: false }).limit(300),
-      db.from('orders').select(COLS).eq('status', READY).gte('status_updated_at', todayStartIso())
-        .order('status_updated_at', { ascending: false }).limit(300),
-    ]);
-    if (a.error) throw a.error;
-    if (b.error) throw b.error;
-    await loadItems([...a.data, ...b.data]);
-    const fresh = a.data.filter((o) => S.seenTodo && !S.seenTodo.has(o.id));
-    S.todo = a.data;
-    S.done = b.data;
-    S.seenTodo = new Set([...(S.seenTodo || []), ...a.data.map((o) => o.id)]);
-    S.loaded = true;
-    pruneChecks();
-    return fresh;
+  // الطلب تعدّل: القطعة اللي تغيّر لونها أو عددها (أو انشالت) ترجع بدون ✓
+  function dropChangedChecks(orderId, old, fresh) {
+    const set = checksOf(orderId);
+    if (!set.size) return;
+    const before = new Map(old.map((i) => [i.key, i]));
+    const now = new Map(fresh.map((i) => [i.key, i]));
+    let changed = false;
+    for (const k of [...set]) {
+      const a = before.get(k);
+      const b = now.get(k);
+      if (!b || (a && (a.color !== b.color || a.qty !== b.qty || a.productId !== b.productId))) {
+        set.delete(k);
+        changed = true;
+      }
+    }
+    if (changed) setChecks(orderId, set);
   }
 
+  // ================= البيانات =================
+  function tabQuery(t, from, to) {
+    let q = db.from('orders').select(COLS);
+    if (t.key === 'review') q = q.in('status', [REVIEW, 'new']);
+    else if (t.status) q = q.eq('status', t.status);
+    // المجهز: آخر طلب تجهّز أول
+    if (t.key === 'ready') q = q.order('status_updated_at', { ascending: false, nullsFirst: false });
+    return q.order('id', { ascending: false }).range(from, to);
+  }
+
+  // للتجهيز ينجاب كله. باقي التبويبات صفحات، والتحديث يعيد نفس العدد المعروض
+  async function loadTab(key, append = false) {
+    const cur = S.lists[key];
+    const from = append ? cur.length : 0;
+    const to = key === 'todo' ? MAX_ROWS - 1
+      : append ? cur.length + PAGE - 1
+        : Math.min(Math.max(cur.length, PAGE), MAX_ROWS) - 1;
+    const { data, error } = await tabQuery(tabOf(key), from, to);
+    if (error) throw error;
+    await loadItems(data);
+    S.lists[key] = append ? [...cur, ...data.filter((o) => !cur.some((x) => x.id === o.id))] : data;
+    S.more[key] = key !== 'todo' && data.length === to - from + 1;
+    S.fetched.add(key);
+  }
+
+  // عدد كل حالة (بدون ما نجيب الطلبات نفسها)
+  async function loadCounts() {
+    const head = () => db.from('orders').select('id', { count: 'exact', head: true });
+    const res = await Promise.all(TABS.map((t) => (
+      t.key === 'review' ? head().in('status', [REVIEW, 'new']) : t.status ? head().eq('status', t.status) : head()
+    )));
+    res.forEach((r, i) => { if (!r.error && typeof r.count === 'number') S.counts[TABS[i].key] = r.count; });
+  }
+
+  // بصمة الطلب: تتغيّر إذا الإدارة عدّلت منتجاته أو ملاحظته، وساعتها نعيد جلب قطعه
+  const sigOf = (o) => JSON.stringify([o.total_amount, o.customer_address, o.admin_note, o.cart_items]);
+
   async function loadItems(orders) {
-    const need = orders.filter((o) => !S.items.has(o.id)).map((o) => o.id);
+    const need = orders.filter((o) => !S.items.has(o.id) || S.sigs.get(o.id) !== sigOf(o));
+    if (!need.length) return;
+    const ids = [...new Set(need.map((o) => o.id))];
     const rows = [];
-    for (let i = 0; i < need.length; i += 100) {
+    for (let i = 0; i < ids.length; i += 100) {
       const { data, error } = await db.from('order_items')
         .select('id, order_id, product_id, product_name, product_image, color, quantity, gift_offer_id')
-        .in('order_id', need.slice(i, i + 100)).order('id').limit(2000);
+        .in('order_id', ids.slice(i, i + 100)).order('id').limit(2000);
       if (error) throw error;
       rows.push(...data);
     }
@@ -411,7 +556,7 @@
       });
     });
     // طلبات قديمة بدون order_items: نبنيها من cart_items
-    const legacy = orders.filter((o) => need.includes(o.id) && !byOrder.has(o.id));
+    const legacy = need.filter((o) => !byOrder.has(o.id));
     const legacyIds = new Set();
     legacy.forEach((o) => Object.keys(o.cart_items || {}).map(Number).filter(Boolean).forEach((id) => legacyIds.add(id)));
     await loadProducts([...legacyIds]);
@@ -425,7 +570,13 @@
         };
       }));
     });
-    need.forEach((id) => S.items.set(id, byOrder.get(id) || []));
+    need.forEach((o) => {
+      const fresh = byOrder.get(o.id) || [];
+      const old = S.items.get(o.id);
+      if (old) dropChangedChecks(o.id, old, fresh);
+      S.items.set(o.id, fresh);
+      S.sigs.set(o.id, sigOf(o));
+    });
   }
 
   async function loadProducts(ids) {
@@ -444,36 +595,83 @@
   };
   const piecesLabel = (n) => (n === 1 ? 'قطعة وحدة' : n === 2 ? 'قطعتين' : `${n} قطع`);
 
+  // كل تحديث: للتجهيز (لتنبيه الطلب الجديد) + الأعداد + التبويب المفتوح
   async function refresh({ silent = false } = {}) {
-    if (S.busy) return;
+    if (S.busy) { S.again = true; return; }
     S.busy = true;
+    S.again = false;
     $('refresh').classList.add('spin');
     try {
-      const fresh = await loadOrders();
+      const seen = S.seenTodo;
+      const jobs = [loadTab('todo'), loadCounts().catch(() => { /* الأعداد مو ضرورية */ })];
+      if (S.tab !== 'todo') jobs.push(loadTab(S.tab));
+      await Promise.all(jobs);
+      S.error = '';
+      const fresh = S.lists.todo.filter((o) => seen && !seen.has(o.id));
+      S.seenTodo = new Set([...(seen || []), ...S.lists.todo.map((o) => o.id)]);
+      pruneChecks();
       renderList();
       if (fresh.length) {
         beep();
         toast(fresh.length === 1 ? `🆕 طلب جديد للتجهيز ${ref(fresh[0].id)}` : `🆕 ${fresh.length} طلبات جديدة للتجهيز`);
       }
-      await checkOpenOrder();
+      await syncOpenOrder();
     } catch (e) {
-      if (!silent) toast(friendlyError(e), true);
-      if (!S.loaded) renderList(friendlyError(e));
+      S.error = friendlyError(e);
+      if (!silent) toast(S.error, true);
+      renderList();
     } finally {
       S.busy = false;
       $('refresh').classList.remove('spin');
+      if (S.again) { S.again = false; refresh({ silent: true }); }
     }
   }
 
-  // الطلب المفتوح انلغى أو تجهّز من موبايل ثاني؟
-  async function checkOpenOrder() {
-    const o = S.open;
-    if (!o || o.status !== TODO || S.todo.some((x) => x.id === o.id)) return;
-    const { data } = await db.from('orders').select('status, status_updated_at').eq('id', o.id).maybeSingle();
-    if (data && data.status !== o.status && S.open && S.open.id === o.id) {
-      S.open = { ...o, ...data };
-      renderDetail();
+  // نحدّث نسخ الطلب بكل القوائم (ونشيله من تبويب صارت حالته غير حالته)
+  function patchEverywhere(u) {
+    const st = normStatus(u.status);
+    for (const t of TABS) {
+      const arr = S.lists[t.key];
+      const i = arr.findIndex((x) => x.id === u.id);
+      if (i < 0) continue;
+      if (t.status && t.status !== st) arr.splice(i, 1); else arr[i] = u;
     }
+    if (S.search.results) S.search.results = S.search.results.map((x) => (x.id === u.id ? u : x));
+  }
+  // بعد ما تتغيّر حالته من هنا: ينتقل لتبويبه الجديد فوراً
+  function placeOrder(u) {
+    patchEverywhere(u);
+    const st = normStatus(u.status);
+    if (st === TODO && !S.lists.todo.some((x) => x.id === u.id)) S.lists.todo = [...S.lists.todo, u].sort((a, b) => b.id - a.id);
+    if (st === READY && !S.lists.ready.some((x) => x.id === u.id)) S.lists.ready = [u, ...S.lists.ready];
+  }
+  function findLoaded(id) {
+    for (const t of TABS) {
+      const o = S.lists[t.key].find((x) => x.id === id);
+      if (o) return o;
+    }
+    return (S.search.results || []).find((x) => x.id === id) || null;
+  }
+
+  // الطلب المفتوح انلغى، تجهّز من موبايل ثاني، أو تعدّلت منتجاته؟
+  async function syncOpenOrder() {
+    const o = S.open;
+    if (!o) return;
+    // بس القوائم اللي انجابت هسه بهذا التحديث، وإلا نجيبه لحاله
+    let cur = S.lists.todo.find((x) => x.id === o.id) || S.lists[S.tab].find((x) => x.id === o.id);
+    if (!cur) {
+      const { data, error } = await db.from('orders').select(COLS).eq('id', o.id).maybeSingle();
+      if (error || !data) return;
+      await loadItems([data]);
+      cur = data;
+    }
+    if (!S.open || S.open.id !== o.id) return;
+    const changed = sigOf(cur) !== sigOf(o);
+    if (!changed && cur.status === o.status && cur.status_updated_at === o.status_updated_at) return;
+    S.open = cur;
+    patchEverywhere(cur);
+    renderDetail();
+    if (changed && editCount(cur) > editCount(o)) toast(`✏️ طلب ${ref(o.id)} تعدّل، شوفوا القطع مرة ثانية`);
   }
 
   function startPolling() {
@@ -482,23 +680,43 @@
   }
 
   // ================= القائمة =================
-  function renderList(error) {
-    $('c-todo').textContent = S.todo.length;
-    $('c-done').textContent = S.done.length;
-    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === S.tab)));
+  const searching = () => S.search.open && !!S.search.q.trim();
+  const ordersWord = (n) => (n === 1 ? 'طلب واحد' : n === 2 ? 'طلبين' : n <= 10 ? `${n} طلبات` : `${n} طلب`);
+
+  function renderTabs() {
+    const on = !searching();
+    document.querySelectorAll('#tabs button').forEach((b) => {
+      const key = b.dataset.tab;
+      b.setAttribute('aria-pressed', String(on && key === S.tab));
+      let n = S.counts[key];
+      if (typeof n !== 'number' && key === 'todo' && S.fetched.has('todo')) n = S.lists.todo.length;
+      const c = $('c-' + key);
+      c.textContent = typeof n === 'number' ? n : '';
+      c.classList.toggle('zero', !n);
+    });
+  }
+
+  function renderList() {
+    renderTabs();
     const list = $('list');
-    const arr = S.tab === 'todo' ? S.todo : S.done;
+    if (searching()) { list.replaceChildren(...searchNodes()); return; }
+    const arr = S.lists[S.tab];
     const nodes = [];
     const inst = installBanner();
     if (inst) nodes.push(inst);
-    if (!S.loaded) {
-      nodes.push(el('div', { class: 'empty' }, error ? [el('b', { text: '⚠️' }), error] : 'جاري تحميل الطلبات...'));
+    if (!S.fetched.has(S.tab)) {
+      nodes.push(el('div', { class: 'empty' }, S.error ? [el('b', { text: '⚠️' }), S.error] : 'جاري تحميل الطلبات...'));
     } else if (!arr.length) {
-      nodes.push(S.tab === 'todo'
-        ? el('div', { class: 'empty' }, el('b', { text: '🎉' }), 'ماكو طلبات تنتظر تجهيز هسه')
-        : el('div', { class: 'empty' }, el('b', { text: '🧺' }), 'بعد ما تجهّز أي طلب اليوم'));
+      const [icon, text] = EMPTY[S.tab];
+      nodes.push(el('div', { class: 'empty' }, el('b', { text: icon }), text));
     } else {
+      if (S.tab === 'ready') {
+        const start = new Date(todayStartIso()).getTime();
+        const n = arr.filter((o) => o.status_updated_at && new Date(o.status_updated_at).getTime() >= start).length;
+        nodes.push(el('div', { class: 'list-note', text: n ? `✓ جهزتوا اليوم ${ordersWord(n)}` : 'ما تجهّز ولا طلب اليوم بعد' }));
+      }
       arr.forEach((o) => nodes.push(orderCard(o)));
+      if (S.more[S.tab]) nodes.push(el('button', { class: 'more-btn', type: 'button', id: 'more-btn', onclick: loadMore }, 'عرض طلبات أقدم'));
     }
     list.replaceChildren(...nodes);
   }
@@ -506,27 +724,158 @@
   function orderCard(o) {
     const items = itemsOf(o);
     const addr = addressParts(o);
-    const done = S.tab === 'done';
-    const checks = done ? new Set() : checksOf(o.id);
+    const st = normStatus(o.status);
+    const isTodo = st === TODO;
+    const checks = isTodo ? checksOf(o.id) : new Set();
     const checked = items.filter((i) => checks.has(i.key)).length;
     const shown = items.slice(0, 5);
-    const meta = [piecesLabel(piecesOf(o)), done ? `تجهّز ${timeFmt.format(new Date(o.status_updated_at))}` : timeAgo(o.created_at)];
+    const meta = [piecesLabel(piecesOf(o)), whenLabel(o)];
     options(o).forEach((t) => meta.push(optLine(t)));
     if (items.some((i) => i.gift)) meta.push('🎁 بيه هدية');
-    if (o.admin_note) meta.push('📝 بيه ملاحظة');
-    return el('button', { class: 'oc', type: 'button', onclick: () => openOrder(o.id) },
+    if (editCount(o)) meta.push('✏️ تعدّل');
+    if (otherNote(o)) meta.push('📝 بيه ملاحظة');
+    if (o.customer_change_at && st === REVIEW) meta.push('⚠️ الزبون يريد يعدّل أو يلغي');
+    return el('button', { class: 'oc' + (st === CANCELLED ? ' off' : ''), type: 'button', onclick: () => openOrder(o.id) },
       el('div', { class: 'h' },
         el('span', { class: 'no num', text: `طلب ${ref(o.id)}` }),
         el('span', { class: 'id', text: addr.gov || '' }),
-        el('span', { class: 'badge' + (done ? ' ok' : ''), text: done ? '✓ جاهز' : 'مثبت' }),
+        statusBadge(st),
       ),
       items.length ? el('div', { class: 'thumbs' },
         ...shown.map((i) => i.image ? el('img', { src: i.image, alt: '', loading: 'lazy' }) : el('div', { class: 'more', text: '📦' })),
         items.length > shown.length ? el('div', { class: 'more', text: `+${items.length - shown.length}` }) : null,
       ) : null,
-      !done && checked ? el('div', { class: 'bar' }, el('i', { style: `width:${Math.round((checked / items.length) * 100)}%` })) : null,
+      isTodo && checked ? el('div', { class: 'bar' }, el('i', { style: `width:${Math.round((checked / items.length) * 100)}%` })) : null,
       el('div', { class: 'meta', text: meta.join(' · ') }),
     );
+  }
+
+  async function loadMore() {
+    if (S.busy) return;
+    S.busy = true;
+    const btn = $('more-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة...'; }
+    try {
+      await loadTab(S.tab, true);
+    } catch (e) {
+      toast(friendlyError(e), true);
+    } finally {
+      S.busy = false;
+      renderList();
+      if (S.again) { S.again = false; refresh({ silent: true }); }
+    }
+  }
+
+  function switchTab(key) {
+    unlockAudio();
+    if (S.search.open) closeSearch(false);
+    S.tab = key;
+    renderList();
+    window.scrollTo(0, 0);
+    const b = document.querySelector(`#tabs button[data-tab="${key}"]`);
+    if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (key !== 'todo') refresh({ silent: true });
+  }
+
+  // ================= البحث (بكل الطلبات) =================
+  const phoneKey = (s) => toDigits(s).replace(/^\+/, '').replace(/^(00964|964|0)/, '');
+
+  // فهرس خفيف (رقم، اسم، هاتف) لكل الطلبات، ينجاب مرة كل دقيقة بس
+  async function searchIndex() {
+    const s = S.search;
+    if (s.index && Date.now() - s.indexAt < 60000) return s.index;
+    if (!s.indexing) {
+      s.indexing = (async () => {
+        const rows = [];
+        for (let from = 0; from < 50000; from += 1000) {
+          const { data, error } = await db.from('orders').select('id, customer_name, customer_phone')
+            .order('id', { ascending: false }).range(from, from + 999);
+          if (error) throw error;
+          rows.push(...data);
+          if (data.length < 1000) break;
+        }
+        s.index = rows.map((r) => ({ id: r.id, name: normText(r.customer_name), phone: phoneKey(r.customer_phone) }));
+        s.indexAt = Date.now();
+        return s.index;
+      })().finally(() => { s.indexing = null; });
+    }
+    return s.indexing;
+  }
+
+  // أرقام بس = رقم طلب أو هاتف (بأي شكل: 0770.. أو 964.. أو بفراغات أو أرقام عربية)، غيرها = اسم
+  function matchIds(idx, q) {
+    const compact = q.replace(/[\s#+\-()]/g, '');
+    const digits = toDigits(compact);
+    if (compact && digits.length === compact.length) {
+      const out = [];
+      const id = Number(digits);
+      if (digits.length <= 7 && idx.some((r) => r.id === id)) out.push(id);
+      const key = phoneKey(digits);
+      if (key.length >= 3) idx.forEach((r) => { if (r.id !== id && r.phone.includes(key)) out.push(r.id); });
+      return out;
+    }
+    const n = normText(q);
+    return n ? idx.filter((r) => r.name.includes(n)).map((r) => r.id) : [];
+  }
+
+  async function runSearch() {
+    const s = S.search;
+    const q = s.q.trim();
+    const seq = ++s.seq;
+    if (!q) return;
+    s.loading = true;
+    s.error = '';
+    try {
+      const ids = matchIds(await searchIndex(), q);
+      const top = ids.slice(0, 40);
+      let rows = [];
+      if (top.length) {
+        const { data, error } = await db.from('orders').select(COLS).in('id', top);
+        if (error) throw error;
+        await loadItems(data);
+        rows = data.sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id));
+      }
+      if (seq !== s.seq) return;
+      s.results = rows;
+      s.total = ids.length;
+    } catch (e) {
+      if (seq !== s.seq) return;
+      s.results = [];
+      s.total = 0;
+      s.error = friendlyError(e);
+    }
+    s.loading = false;
+    renderList();
+  }
+
+  function searchNodes() {
+    const s = S.search;
+    if (s.loading || !s.results) return [el('div', { class: 'empty' }, 'جاري البحث...')];
+    if (s.error) return [el('div', { class: 'empty' }, el('b', { text: '⚠️' }), s.error)];
+    if (!s.results.length) return [el('div', { class: 'empty' }, el('b', { text: '🔎' }), 'ماكو طلب يطابق البحث')];
+    return [
+      el('div', { class: 'list-note', text: `🔎 ${s.total === 1 ? 'نتيجة وحدة' : `${s.total} نتيجة`} بكل الطلبات` }),
+      ...s.results.map((o) => orderCard(o)),
+      s.total > s.results.length ? el('div', { class: 'list-note', text: `هذني أحدث ${s.results.length}. اكتبوا أكثر حتى يضيق البحث` }) : null,
+    ].filter(Boolean);
+  }
+
+  function openSearch() {
+    unlockAudio();
+    S.search.open = true;
+    $('search-row').classList.remove('hidden');
+    $('search-btn').setAttribute('aria-pressed', 'true');
+    $('search').focus();
+    searchIndex().catch(() => { /* يرجع يحاول وقت البحث */ });
+  }
+  function closeSearch(render = true) {
+    const s = S.search;
+    clearTimeout(s.timer);
+    Object.assign(s, { open: false, q: '', seq: s.seq + 1, results: null, total: 0, loading: false, error: '' });
+    $('search').value = '';
+    $('search-row').classList.add('hidden');
+    $('search-btn').setAttribute('aria-pressed', 'false');
+    if (render) renderList();
   }
 
   function installBanner() {
@@ -558,7 +907,7 @@
   // ================= الطلب =================
   async function openOrder(id, push = true) {
     unlockAudio();
-    let o = S.todo.find((x) => x.id === id) || S.done.find((x) => x.id === id);
+    let o = findLoaded(id);
     if (!o) {
       const { data, error } = await db.from('orders').select(COLS).eq('id', id).maybeSingle();
       if (error || !data) { toast(error ? friendlyError(error) : `طلب ${ref(id)} ما موجود`, true); return; }
@@ -609,11 +958,13 @@
     const keepScroll = d.scrollTop;
     const items = itemsOf(o);
     const addr = addressParts(o);
-    const isTodo = o.status === TODO;
+    const st = normStatus(o.status);
+    const isTodo = st === TODO;
     const checks = isTodo ? checksOf(o.id) : new Set();
     const phone = toDigits(o.customer_phone);
 
     const noteLines = [...options(o).map(optLine)];
+    if (o.customer_change_at && st === REVIEW) noteLines.unshift('⚠️ الزبون طلب تعديل أو إلغاء من التطبيق');
     if (o.admin_note) noteLines.push(`📝 ${o.admin_note}`);
     if (addr.colors && !items.some((i) => i.color)) noteLines.push(`🎨 الألوان: ${addr.colors}`);
 
@@ -624,8 +975,13 @@
     }, el('span', { text: icon }), el('span', { class: 'v', text: value || '—' }), extra || null);
 
     let alert = null;
-    if (o.status === 'ملغي') alert = '⛔ هذا الطلب انلغى، لا تجهزوه';
-    else if (!isTodo && o.status !== READY) alert = `حالة الطلب: ${o.status || 'قيد المراجعة'} (مو مثبت للتجهيز)`;
+    let alertCls = 'alert';
+    if (st === CANCELLED) alert = '⛔ هذا الطلب انلغى، لا تجهزوه';
+    else if (st === REVIEW) { alert = '⏳ هذا الطلب بعده قيد المراجعة (مو مثبت)، لا تجهزوه هسه'; alertCls += ' warn'; }
+    else if (st === DONE) { alert = `✅ هذا الطلب مكتمل${o.status_updated_at ? ` (${dayTime(o.status_updated_at)})` : ''}`; alertCls += ' ok'; }
+    else if (!isTodo && st !== READY) alert = `حالة الطلب: ${st}`;
+    // تعدّل من الإدارة وهو بعده بالتجهيز: القطع تحت هي الجديدة
+    const editNote = (isTodo || st === READY) && editCount(o) ? '✏️ هذا الطلب تعدّلت منتجاته، القطع اللي تحت هي المحدّثة' : null;
 
     d.replaceChildren(
       el('div', { class: 'dhead' },
@@ -635,10 +991,12 @@
             el('div', { class: 't num', text: `طلب ${ref(o.id)}` }),
             el('div', { class: 's', text: [addr.gov, piecesLabel(piecesOf(o)), timeAgo(o.created_at)].filter(Boolean).join(' · ') }),
           ),
+          statusBadge(st),
         ),
       ),
       el('div', { class: 'wrap' },
-        alert ? el('div', { class: 'alert', text: alert }) : null,
+        alert ? el('div', { class: alertCls, text: alert }) : null,
+        editNote ? el('div', { class: 'alert edit', text: editNote }) : null,
         el('div', { class: 'cust' },
           line('👤', o.customer_name || '', 'تم نسخ الاسم'),
           line('📞', o.customer_phone || '', 'تم نسخ الرقم',
@@ -705,7 +1063,7 @@
       );
     } else if (o.status === READY) {
       kids.push(
-        el('div', { class: 'ready-info', text: `✓ تجهّز ${o.status_updated_at ? timeFmt.format(new Date(o.status_updated_at)) : ''}` }),
+        el('div', { class: 'ready-info', text: `✓ تجهّز ${o.status_updated_at ? dayTime(o.status_updated_at) : ''}` }),
         el('button', { class: 'undo-btn', type: 'button', id: 'undo-btn', onclick: () => undoReady(o) }, '↩︎ رجّعوه للتجهيز'),
       );
     }
@@ -745,12 +1103,12 @@
       const { data, error } = await db.rpc('admin_update_order', { p_order_id: o.id, p_status: READY, p_note: null });
       if (error) throw error;
       const updated = { ...o, ...data };
-      S.todo = S.todo.filter((x) => x.id !== o.id);
-      S.done = [updated, ...S.done.filter((x) => x.id !== o.id)];
+      placeOrder(updated);
       setChecks(o.id, null);
       if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
       toast(`✅ طلب ${ref(o.id)} جاهز`);
       goBack();
+      refresh({ silent: true });
     } catch (e) {
       toast(friendlyError(e), true);
       if (btn) { btn.disabled = false; btn.textContent = '✅ تم التجهيز'; }
@@ -774,12 +1132,12 @@
       const { data, error } = await db.rpc('admin_update_order', { p_order_id: o.id, p_status: TODO, p_note: null });
       if (error) throw error;
       const updated = { ...o, ...data };
-      S.done = S.done.filter((x) => x.id !== o.id);
-      S.todo = [...S.todo.filter((x) => x.id !== o.id), updated].sort((x, y) => y.id - x.id);
+      placeOrder(updated);
       S.open = updated;
       toast(`↩︎ طلب ${ref(o.id)} رجع للتجهيز`);
       renderDetail();
       renderList();
+      refresh({ silent: true });
     } catch (e) {
       toast(friendlyError(e), true);
       if (btn) btn.disabled = false;
@@ -986,6 +1344,7 @@
     if (e.key !== 'Escape') return;
     if (!$('modal').classList.contains('hidden')) return;
     if (!$('viewer').classList.contains('hidden') || S.open) history.back();
+    else if (S.search.open) closeSearch();
   });
 
   // ================= الجلسة =================
@@ -1039,16 +1398,31 @@
     const ok = await confirmBox('تطلعون من الحساب؟', '', 'خروج');
     if (!ok) return;
     await db.auth.signOut();
-    S.todo = []; S.done = []; S.loaded = false; S.seenTodo = null; S.items.clear();
+    closeSearch(false);
+    Object.assign(S, { tab: 'todo', lists: emptyLists(), more: {}, counts: {}, error: '', seenTodo: null });
+    Object.assign(S.search, { index: null, indexAt: 0 });
+    S.fetched.clear();
+    S.items.clear();
+    S.sigs.clear();
     showLogin();
   });
   $('refresh').addEventListener('click', () => { unlockAudio(); refresh(); });
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    unlockAudio();
-    S.tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $('search-btn').addEventListener('click', () => { if (S.search.open) closeSearch(); else openSearch(); });
+  $('search-close').addEventListener('click', () => closeSearch());
+  $('search').addEventListener('input', () => {
+    const s = S.search;
+    s.q = $('search').value;
+    clearTimeout(s.timer);
+    s.seq++;   // أي بحث قديم بعده شغّال ما نعرض نتيجته
+    if (!s.q.trim()) { Object.assign(s, { results: null, total: 0, loading: false, error: '' }); renderList(); return; }
+    s.loading = true;
     renderList();
-    window.scrollTo(0, 0);
-  }));
+    s.timer = setTimeout(runSearch, 250);
+  });
+  $('search').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(S.search.timer); runSearch(); $('search').blur(); }
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !$('app').classList.contains('hidden')) refresh({ silent: true });
   });
