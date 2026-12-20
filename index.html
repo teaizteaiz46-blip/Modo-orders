@@ -347,6 +347,24 @@
   .bubble.cust { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
   .bubble.staff { align-self: flex-end; background: var(--brand-soft); border: 1px solid #F6D3BF; }
   .bubble.report { align-self: center; background: var(--danger-soft); color: var(--danger); font-weight: 700; }
+  .bubble.ai { align-self: flex-end; background: #EEF0FF; border: 1px solid #D5D9FF; }
+  .bubble.ai .who { font-size: 12px; font-weight: 800; color: #4B4FC9; margin-bottom: 2px; }
+  .bubble.sys { align-self: center; background: #EFEBE7; color: var(--muted); font-weight: 700; font-size: 13px; padding: 5px 12px; }
+  .bubble.sys.ok { background: #E7F6EC; color: #1B7F3B; }
+  .inv { flex: none; align-self: flex-end; width: min(340px, 88%); background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14px; }
+  .inv.off { opacity: .65; }
+  .inv .ih { display: flex; gap: 8px; align-items: center; background: #1F1B18; color: #fff; padding: 8px 12px; font-weight: 800; }
+  .inv .ih span:last-child { margin-inline-start: auto; font-size: 12px; opacity: .85; font-weight: 700; }
+  .inv .il { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+  .inv .il img, .inv .il .ph { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex: none; background: #F3EFEB; }
+  .inv .il .nm { font-weight: 700; line-height: 1.4; }
+  .inv .il .sub { font-size: 12px; color: var(--muted); }
+  .inv .il .lt { margin-inline-start: auto; font-weight: 800; white-space: nowrap; }
+  .note-chip { display: inline-block; margin-top: 3px; background: #FFF4D6; color: #7A4B00; font-weight: 700; font-size: 12.5px; padding: 2px 8px; border-radius: 8px; }
+  .inv .it { padding: 8px 12px; display: grid; gap: 3px; }
+  .inv .it div { display: flex; justify-content: space-between; gap: 8px; }
+  .inv .st { padding: 0 12px 10px; font-size: 12.5px; color: var(--muted); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+  .chat-banner { padding: 8px 12px; background: #FFF4D6; color: #7A4B00; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--line); }
   .bubble .meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
   .bubble .prod { display: flex; gap: 8px; align-items: center; text-decoration: none; color: inherit; }
   .bubble .prod img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
@@ -1046,13 +1064,13 @@
 
     let items = [];
     const { data: rows, error } = await db.from('order_items')
-      .select('product_id, product_name, product_image, color, quantity, unit_price, line_total')
+      .select('product_id, product_name, product_image, color, quantity, unit_price, line_total, note')
       .eq('order_id', order.id).order('id');
     if (error) throw error;
 
     if (rows && rows.length) {
       items = rows.map((r) => ({
-        name: r.product_name, image: r.product_image, color: r.color,
+        name: r.product_name, image: r.product_image, color: r.color, note: (r.note || '').trim(),
         qty: r.quantity, price: r.unit_price, total: r.line_total, productId: r.product_id,
       }));
     } else {
@@ -1211,7 +1229,7 @@
       `الهاتف: ${order.customer_phone || ''}`,
       `العنوان: ${addr.text}`,
       'المنتجات:',
-      ...items.map((i) => `- ${i.name} × ${i.qty}${i.color ? ` (لون ${i.color})` : ''}`),
+      ...items.map((i) => `- ${i.name} × ${i.qty}${i.color ? ` (لون ${i.color})` : ''}${i.note ? ` - ${i.note}` : ''}`),
     ];
     if (!items.some((i) => i.color) && addr.colors) lines.push(`الألوان: ${addr.colors}`);
     lines.push(`المبلغ المطلوب: ${money(order.total_amount)} د.ع`);
@@ -1396,6 +1414,7 @@
             'الكمية: ', el('span', { class: 'num', text: i.qty }),
             i.price != null ? [' × ', numEl(i.price)] : '',
           ),
+          i.note ? el('div', { class: 'note-chip', text: '📝 ' + i.note }) : null,
         ),
         i.total != null ? el('div', { style: 'font-weight:600' }, numEl(i.total)) : el('div'),
       )) : [el('div', { class: 'muted', text: 'ماكو منتجات مسجّلة لهذا الطلب' })]));
@@ -1413,7 +1432,7 @@
 
   async function openOrderEditor(order) {
     const { data: rows, error } = await db.from('order_items')
-      .select('id, product_id, product_name, product_image, color, quantity, unit_price, gift_offer_id')
+      .select('id, product_id, product_name, product_image, color, quantity, unit_price, gift_offer_id, note')
       .eq('order_id', order.id).order('id');
     if (error) { toast(friendlyError(error), true); return; }
     // المنتجات المتوفرة (للإضافة) + منتجات الطلب نفسها (حتى لو خلصت) بألوانها الحالية
@@ -1430,7 +1449,7 @@
     const orphans = (rows || []).filter((r) => !r.gift_offer_id && !r.product_id);
     const lines = (rows || []).filter((r) => !r.gift_offer_id && r.product_id).map((r) => ({
       itemId: r.id, pid: r.product_id, name: r.product_name, image: r.product_image,
-      color: r.color || '', origColor: r.color || '', qty: r.quantity, isNew: false,
+      color: r.color || '', origColor: r.color || '', note: (r.note || '').trim(), qty: r.quantity, isNew: false,
     }));
 
     const payload = () => lines.map((l) => ({ item_id: l.itemId || null, product_id: l.pid, color: l.color || null, quantity: l.qty }));
@@ -1463,7 +1482,9 @@
       return { avail, opts };
     }
     const isOut = (l, avail) => !!l.color && l.color !== 'مكس ألوان' && avail.length > 0 && !avail.includes(l.color);
-    const needsColor = (l) => colorOptions(l).opts.length > 0 && !l.color;
+    // سطر من فاتورة الدردشة بملاحظة وبدون موديل: يبقى بدون موديل (السيرفر يقبله)
+    const noteOnly = (l) => !!(l.itemId && l.note && !l.origColor);
+    const needsColor = (l) => colorOptions(l).opts.length > 0 && !l.color && !noteOnly(l);
 
     function renderLines() {
       const after = fresh() ? preview.after.lines : null;
@@ -1474,7 +1495,7 @@
           let sel = null;
           if (opts.length) {
             sel = el('select', { class: 'field', 'aria-label': `لون ${l.name}` },
-              l.color ? null : el('option', { value: '', text: 'اختاروا اللون' }),
+              l.color && !noteOnly(l) ? null : el('option', { value: '', text: noteOnly(l) ? 'بدون موديل (حسب الملاحظة)' : 'اختاروا اللون' }),
               ...opts.map((c) => el('option', { value: c, text: !avail.includes(c) && c !== 'مكس ألوان' ? `⚠️ ${c} (خلصان)` : c })));
             sel.value = l.color;
             sel.addEventListener('change', () => { l.color = sel.value; changed(); });
@@ -1485,6 +1506,7 @@
             el('div', { class: 'ed-main' },
               el('div', { class: 'prod-name' }, l.name, ' ', el('span', { class: 'muted num', text: '#' + l.pid }),
                 l.isNew ? el('span', { class: 'badge green', text: 'جديد', style: 'margin-inline-start:6px' }) : null),
+              l.note ? el('div', { class: 'note-chip', text: '📝 ' + l.note }) : null,
               sel ? el('div', { class: 'ed-row' },
                 el('label', { class: 'lbl', style: 'margin:0', text: 'اللون' }), sel,
                 out ? el('span', { class: 'badge red', text: 'اللون خلصان، اختاروا بديل' }) : null) : null,
@@ -5449,12 +5471,14 @@
     }
     $('chat-threads').replaceChildren(...list.map((t) => {
       const last = t.last || {};
-      const who = last.sender === 'staff' ? 'أنتو: ' : last.sender === 'report' ? '⚠️ ' : '';
+      const who = last.sender === 'staff' ? 'أنتو: ' : last.sender === 'ai' ? '🤖 ' : last.sender === 'report' ? '⚠️ ' : '';
       return el('div', { class: 'chat-thread' + (t.id === chat.openId ? ' on' : ''), onclick: () => openThread(t.id) },
         el('div', { class: 't1' },
           t.needs_reply && !t.blocked ? el('span', { class: 'dot', title: 'بانتظار رد' }) : null,
-          el('span', { text: `زبون ${t.id}` }),
+          el('span', { text: t.customer ? `${t.customer} · ${t.id}` : `زبون ${t.id}` }),
           el('span', { class: 'badge', text: t.registered ? 'حساب' : 'ضيف' }),
+          t.handoff && !t.blocked ? el('span', { class: 'badge red', text: '🙋 يحتاج موظف' }) : null,
+          t.ai_on ? el('span', { class: 'badge', title: 'المساعد الآلي شغّال لهذا الزبون', text: '🤖' }) : null,
           t.platform ? el('span', { class: 'badge', text: t.platform === 'ios' ? 'آيفون' : 'أندرويد' }) : null,
           t.blocked ? el('span', { class: 'badge red', text: 'محظور' }) : null,
           el('span', { class: 'spacer', style: 'flex:1' }),
@@ -5491,9 +5515,62 @@
     if (full || fresh.length || !$('chat-msgs')) renderThread(full || fresh.length > 0);
   }
 
+  // فاتورة من الدردشة (يرسلها الموظف من التطبيق، والزبون يكمل منها الطلب)
+  function renderInvoice(m, time) {
+    const inv = m.invoice || {};
+    const st = inv.status || 'sent';
+    const head = st === 'ordered' ? `✓ انطلبت · طلب #${inv.order_id}` : st === 'replaced' ? 'فاتورة قديمة' : st === 'cancelled' ? 'انلغت' : time;
+    const items = Array.isArray(inv.items) ? inv.items : [];
+    const cancel = st === 'sent' ? el('button', { class: 'btn btn-sm', type: 'button', style: 'color:var(--danger, #c62828)' }, 'إلغاء الفاتورة') : null;
+    if (cancel) {
+      cancel.addEventListener('click', async () => {
+        if (!(await confirmDialog('إلغاء الفاتورة؟', 'الزبون ما يگدر يطلب منها بعد، وتوصله رسالة إن الفاتورة انلغت.', 'إلغاء الفاتورة'))) return;
+        cancel.disabled = true;
+        const { data, error } = await db.functions.invoke('chat-bot', { body: { action: 'staff_cancel_invoice', invoice_id: inv.id } });
+        if (error || !data || !data.ok) {
+          let msg = (data && data.error) || '';
+          try { if (!msg && error && error.context) msg = (await error.context.json()).error || ''; } catch { /* تجاهل */ }
+          toast(msg || 'ما انلغت، جرّبوا مرة ثانية', true);
+          cancel.disabled = false;
+          return;
+        }
+        toast('انلغت الفاتورة');
+        await loadThreadMsgs(true);
+      });
+    }
+    return el('div', { class: 'inv' + (st === 'sent' || st === 'ordered' ? '' : ' off') },
+      el('div', { class: 'ih' }, el('span', { text: '🧾 فاتورة الطلب' }), el('span', { text: head })),
+      ...items.map((it) => el('div', { class: 'il' },
+        it.image ? el('img', { src: it.image, alt: '', loading: 'lazy' }) : el('div', { class: 'ph' }),
+        el('div', null,
+          el('div', { class: 'nm', text: it.name || 'منتج' }),
+          el('div', { class: 'sub', text: [it.color, `×${it.qty}`].filter(Boolean).join(' · ') + (it.missing ? ' · ⚠️ المنتج انحذف' : Number(it.stock) < Number(it.qty) ? ` · ⚠️ المتوفر ${Math.max(Number(it.stock) || 0, 0)}` : '') }),
+          it.note ? el('div', { class: 'note-chip', text: '📝 ' + it.note }) : null),
+        el('div', { class: 'lt num', text: money(it.line_total) }))),
+      el('div', { class: 'it' },
+        el('div', null, el('span', { text: `المنتجات (${inv.count || 0} قطعة)` }), el('span', { class: 'num', text: money(inv.subtotal) })),
+        el('div', null, el('span', { text: 'التوصيل' }), el('span', { text: inv.free_delivery ? 'مجاني 🎉' : 'حسب المحافظة' })),
+        st === 'ordered' && inv.order_total != null ? el('div', null, el('b', { text: 'مجموع الطلب' }), el('b', { class: 'num', text: money(inv.order_total) + ' د.ع' })) : null),
+      el('div', { class: 'st' }, el('span', { text: (m.staff || 'MODO') + ' · ' + time }), cancel),
+    );
+  }
+
   function renderBubble(m) {
-    const cls = m.sender === 'staff' ? 'staff' : m.sender === 'report' ? 'report' : 'cust';
     const time = new Date(m.at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    if (m.kind === 'invoice' && m.invoice) return renderInvoice(m, time);
+    if (m.sender === 'system') {
+      const ok = m.kind === 'ordered' || m.kind === 'confirmed';
+      const extra = m.kind === 'ordered' && m.invoice && m.invoice.order_total != null ? ` · ${money(m.invoice.order_total)} د.ع` : '';
+      return el('div', { class: 'bubble sys' + (ok ? ' ok' : ''), text: `${m.body}${extra} · ${time}` });
+    }
+    if (m.sender === 'ai') {
+      const kindLabel = { confirm_order: ' · تثبيت طلب', order_status: ' · حالة طلب', handoff: ' · حوّله لموظف' }[m.kind] || '';
+      return el('div', { class: 'bubble ai' },
+        el('div', { class: 'who', text: '🤖 المساعد' + kindLabel }),
+        m.body ? el('div', { text: m.body }) : null,
+        el('div', { class: 'meta', text: time }));
+    }
+    const cls = m.sender === 'staff' ? 'staff' : m.sender === 'report' ? 'report' : 'cust';
     const p = m.product;
     return el('div', { class: 'bubble ' + cls },
       m.sender === 'report' ? '⚠️ الزبون بلّغ عن المحادثة: ' : null,
@@ -5523,11 +5600,26 @@
       await loadThreadMsgs(true);
       chatPoll();
     });
+    let aiBtn = null;
+    if (t.ai_enabled && t.ai_consent) {
+      aiBtn = el('button', { class: 'btn btn-sm', type: 'button', title: 'المساعد الآلي لهذا الزبون' }, t.ai_paused ? '🤖 شغّلوا المساعد' : '🤖 أوقفوا المساعد');
+      aiBtn.addEventListener('click', async () => {
+        aiBtn.disabled = true;
+        const pause = !t.ai_paused;
+        const { error } = await db.rpc('admin_chat_ai_pause', { p_thread_id: t.id, p_paused: pause });
+        if (error) { toast(friendlyError(error), true); aiBtn.disabled = false; return; }
+        toast(pause ? 'المساعد ما يرد على هذا الزبون، بس أنتو' : 'المساعد رجع يرد على هذا الزبون');
+        await loadThreadMsgs(true);
+        chatPoll();
+      });
+    }
     box.replaceChildren(
       el('div', { class: 'chat-head' },
         el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': 'رجوع', onclick: () => { $('chat-wrap').classList.remove('viewing'); } }, '→'),
         el('b', { style: 'flex:1', text: `زبون ${t.id} · ${t.registered ? 'عنده حساب' : 'ضيف'}${t.platform ? ' · ' + (t.platform === 'ios' ? 'آيفون' : 'أندرويد') : ''}` }),
+        aiBtn,
         block),
+      t.handoff && !t.blocked ? el('div', { class: 'chat-banner', text: '🙋 المساعد حوّل الزبون إلكم، ردّوا عليه.' }) : null,
       msgs,
       t.blocked ? el('div', { class: 'chat-compose' }, el('div', { class: 'help', text: '🚫 الزبون محظور. فكوا الحظر حتى تراسلونه.' })) : renderComposer(keepText),
     );
@@ -5595,7 +5687,7 @@
     return el('div', { class: 'chat-compose' },
       picker,
       el('div', { class: 'row' }, text, el('div', { style: 'display:grid;gap:6px' }, send, prodBtn)),
-      el('div', { class: 'help', style: 'margin:0', text: 'Ctrl+Enter للإرسال. الرد يوصل للزبون بالتطبيق ويه إشعار.' }));
+      el('div', { class: 'help', style: 'margin:0', text: 'Ctrl+Enter للإرسال. الرد يوصل للزبون بالتطبيق ويه إشعار. فاتورة الطلب (🧾) تنسوّى من لوحة الموظفين داخل تطبيق MODO.' }));
   }
 
   // ---- الموظفين (أدمن بس): حساب محدود يشوف الطلبات والدردشة، و🛍️ المنتجات إذا انشغّلت عنده ----

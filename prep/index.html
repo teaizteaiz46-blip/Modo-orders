@@ -135,6 +135,8 @@
   .it .info { flex: 1; min-width: 0; }
   .it .n { font-weight: 800; font-size: 14.5px; line-height: 1.45; }
   .it .c { font-size: 14px; color: var(--brandDark); font-weight: 700; margin-top: 2px; }
+  .it .nt { font-size: 14px; background: #FFF4D6; color: #7A4B00; font-weight: 800; padding: 3px 9px; border-radius: 8px; display: inline-block; margin-top: 4px; line-height: 1.5; }
+  .v-info .nt { color: #FFD98A; font-weight: 800; margin-top: 4px; }
   .gift { font-size: 12px; background: #FDE7EF; color: #C2185B; font-weight: 700; padding: 1px 8px; border-radius: 99px; display: inline-block; margin-top: 4px; }
   .it .q { font-size: 23px; font-weight: 900; text-align: center; min-width: 48px; flex: none; }
   .it .q.many { color: var(--brandDark); }
@@ -370,7 +372,10 @@
   }
   const noteLinesOf = (o) => (o.admin_note || '').split('\n').filter((l) => l.trim());
   const editCount = (o) => noteLinesOf(o).filter((l) => EDIT_RE.test(l)).length;
-  const otherNote = (o) => noteLinesOf(o).some((l) => !EDIT_RE.test(l));
+  const CHAT_MARK = '🧾 من فاتورة الدردشة';
+  const fromChat = (o) => noteLinesOf(o).some((l) => l.includes(CHAT_MARK));
+  const otherNote = (o) => noteLinesOf(o).some((l) => !EDIT_RE.test(l) && !l.includes(CHAT_MARK));
+  const itemNotes = (o) => itemsOf(o).some((i) => i.note);
   // للبحث: نفس الحرف بأشكاله (أ إ آ ا، ى ي، ة ه) وبدون تشكيل
   function normText(s) {
     return String(s || '').toLowerCase()
@@ -490,7 +495,7 @@
     for (const k of [...set]) {
       const a = before.get(k);
       const b = now.get(k);
-      if (!b || (a && (a.color !== b.color || a.qty !== b.qty || a.productId !== b.productId))) {
+      if (!b || (a && (a.color !== b.color || (a.note || '') !== (b.note || '') || a.qty !== b.qty || a.productId !== b.productId))) {
         set.delete(k);
         changed = true;
       }
@@ -542,7 +547,7 @@
     const rows = [];
     for (let i = 0; i < ids.length; i += 100) {
       const { data, error } = await db.from('order_items')
-        .select('id, order_id, product_id, product_name, product_image, color, quantity, gift_offer_id')
+        .select('id, order_id, product_id, product_name, product_image, color, quantity, gift_offer_id, note')
         .in('order_id', ids.slice(i, i + 100)).order('id').limit(2000);
       if (error) throw error;
       rows.push(...data);
@@ -552,7 +557,7 @@
       if (!byOrder.has(r.order_id)) byOrder.set(r.order_id, []);
       byOrder.get(r.order_id).push({
         key: 'i' + r.id, name: r.product_name || 'منتج', image: r.product_image, color: r.color || '',
-        qty: Number(r.quantity) || 1, productId: r.product_id, gift: r.gift_offer_id != null,
+        note: (r.note || '').trim(), qty: Number(r.quantity) || 1, productId: r.product_id, gift: r.gift_offer_id != null,
       });
     });
     // طلبات قديمة بدون order_items: نبنيها من cart_items
@@ -733,7 +738,8 @@
     options(o).forEach((t) => meta.push(optLine(t)));
     if (items.some((i) => i.gift)) meta.push('🎁 بيه هدية');
     if (editCount(o)) meta.push('✏️ تعدّل');
-    if (otherNote(o)) meta.push('📝 بيه ملاحظة');
+    if (fromChat(o)) meta.push('🧾 من الدردشة');
+    if (otherNote(o) || itemNotes(o)) meta.push('📝 بيه ملاحظة');
     if (o.customer_change_at && st === REVIEW) meta.push('⚠️ الزبون يريد يعدّل أو يلغي');
     return el('button', { class: 'oc' + (st === CANCELLED ? ' off' : ''), type: 'button', onclick: () => openOrder(o.id) },
       el('div', { class: 'h' },
@@ -1041,6 +1047,7 @@
       el('div', { class: 'info' },
         el('div', { class: 'n', text: it.name }),
         it.color ? el('div', { class: 'c', text: it.color }) : null,
+        it.note ? el('div', { class: 'nt', text: '📝 ' + it.note }) : null,
         it.gift ? el('span', { class: 'gift', text: '🎁 هدية مجانية' }) : null,
       ),
       el('div', { class: 'q num' + (it.qty > 1 ? ' many' : '') }, el('span', { dir: 'ltr', text: `${it.qty}×` }), el('small', { text: 'قطعة' })),
@@ -1169,6 +1176,7 @@
       el('div', { class: 'v-info' },
         el('div', { class: 'n', text: item.name }),
         el('div', { class: 'c', text: `المطلوب: ${item.color ? item.color + ' ' : ''}×${item.qty}` }),
+        item.note ? el('div', { class: 'nt', text: '📝 ' + item.note }) : null,
         imgs.length > 1 && imgs.length <= 15 ? el('div', { class: 'v-dots', id: 'v-dots' }, ...imgs.map(() => el('i'))) : null,
         el('div', { class: 'v-hint', text: imgs.length > 1 ? 'اسحبوا يمين أو يسار حتى تشوفون باقي الصور · كبّروا بإصبعين أو ضغطتين' : 'كبّروا بإصبعين أو ضغطتين' }),
       ),
